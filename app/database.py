@@ -3,6 +3,7 @@
 import os
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -13,10 +14,22 @@ DATABASE_URL = os.getenv(
 
 
 def _derive_sync_url(async_url: str) -> str:
-    """Convert an async DB URL to its synchronous equivalent."""
-    url = async_url.replace("+aiosqlite", "")
-    url = url.replace("postgresql+asyncpg", "postgresql")
-    return url
+    """Convert an async DB URL to its synchronous equivalent.
+
+    asyncpg uses ``ssl=require`` while psycopg2 (used by Alembic) expects the
+    libpq spelling ``sslmode=require``. Translate that query parameter so the
+    same ``DATABASE_URL`` works for both engines.
+    """
+    url = make_url(async_url)
+    query = dict(url.query)
+    ssl_mode = query.pop("ssl", None)
+    if ssl_mode is not None and "sslmode" not in query:
+        query["sslmode"] = ssl_mode
+
+    drivername = url.drivername.replace("+aiosqlite", "").replace("+asyncpg", "")
+    return url.set(drivername=drivername, query=query).render_as_string(
+        hide_password=False
+    )
 
 
 SYNC_DATABASE_URL = _derive_sync_url(DATABASE_URL)

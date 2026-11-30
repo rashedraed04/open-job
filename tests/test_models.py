@@ -10,10 +10,26 @@ _db_path = _tmp_db.name.replace("\\", "/")
 
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_db_path}"
 
-from app.database import async_session_factory, sync_engine, sync_session_factory
+from app.database import (
+    _derive_sync_url,
+    async_session_factory,
+    sync_engine,
+    sync_session_factory,
+)
 from app.models import Base, Campaign, CampaignStatus, OAuthToken, SandboxOutbox
 
 Base.metadata.create_all(sync_engine)
+
+
+def test_derive_sync_url_translates_postgres_ssl_mode():
+    url = _derive_sync_url(
+        "postgresql+asyncpg://user:p%40ss@db.example:5432/postgres?ssl=require"
+    )
+
+    assert url.startswith("postgresql://")
+    assert "sslmode=require" in url
+    assert "ssl=require" not in url
+    assert "p%40ss" in url
 
 
 def test_new_tables_roundtrip():

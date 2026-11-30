@@ -4,16 +4,18 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+import app.config  # noqa: F401  (loads .env before app.database reads DATABASE_URL)
 from alembic import context
-from app.database import SYNC_DATABASE_URL
 
 # -- App imports ---------------------------------------------------------------
+from app.database import SYNC_DATABASE_URL
 from app.models import Base
 
 config = context.config
 
-# Override sqlalchemy.url with the env-var-driven value
-config.set_main_option("sqlalchemy.url", SYNC_DATABASE_URL)
+# Override sqlalchemy.url with the env-var-driven value. ConfigParser uses
+# percent-interpolation, so escape encoded URL characters such as %40.
+config.set_main_option("sqlalchemy.url", SYNC_DATABASE_URL.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
