@@ -37,17 +37,18 @@ class OAuthTokenStore:
         from app.database import sync_session_factory
         from app.models import OAuthToken
 
+        normalized_email = (email or "").strip().lower()
         factory = self.session_factory or sync_session_factory
         fernet = self._fernet()
 
         with factory() as s:
-            row = s.query(OAuthToken).filter(OAuthToken.email == email).first()
+            row = s.query(OAuthToken).filter(OAuthToken.email == normalized_email).first()
             encrypted = fernet.encrypt(refresh_token.encode("utf-8")).decode("utf-8")
             updated_at = datetime.now(timezone.utc)
             if row is None:
                 s.add(
                     OAuthToken(
-                        email=email,
+                        email=normalized_email,
                         encrypted_refresh_token=encrypted,
                         scopes=scopes or GMAIL_SEND_SCOPE,
                         updated_at=updated_at,
@@ -60,18 +61,36 @@ class OAuthTokenStore:
             s.commit()
 
     def load(self, email: str) -> Optional[str]:
-
         from app.database import sync_session_factory
         from app.models import OAuthToken
 
+        normalized_email = (email or "").strip().lower()
+        if not normalized_email:
+            return None
         factory = self.session_factory or sync_session_factory
         with factory() as s:
-            row = s.query(OAuthToken).filter(OAuthToken.email == email).first()
+            row = s.query(OAuthToken).filter(OAuthToken.email == normalized_email).first()
             if row is None:
                 return None
             fernet = self._fernet()
             plaintext = fernet.decrypt(row.encrypted_refresh_token.encode("utf-8")).decode("utf-8")
             return plaintext
+
+    def delete(self, email: str) -> bool:
+        from app.database import sync_session_factory
+        from app.models import OAuthToken
+
+        normalized_email = (email or "").strip().lower()
+        if not normalized_email:
+            return False
+        factory = self.session_factory or sync_session_factory
+        with factory() as s:
+            row = s.query(OAuthToken).filter(OAuthToken.email == normalized_email).first()
+            if row is None:
+                return False
+            s.delete(row)
+            s.commit()
+            return True
 
 
 class GmailOAuthAdapter(EmailDeliveryAdapter):

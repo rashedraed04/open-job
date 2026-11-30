@@ -66,6 +66,7 @@ TOKEN_ENCRYPTION_KEY = (
 FERNET_KEY = TOKEN_ENCRYPTION_KEY
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+OAUTH_REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "").strip()
 
 # Demo mode: deterministic AI responses, no external API calls.
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")

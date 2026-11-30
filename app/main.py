@@ -11,13 +11,15 @@ from typing import Any, Iterable, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
+from app import config
 from app.adapters import factory as delivery_factory
 from app.adapters.base import EmailDeliveryAdapter
+from app.adapters.oauth import OAuthNotConfigured, OAuthTokenStore
 from app.adapters.sandbox import SandboxAdapter
 from app.ai.extraction import ScannedPDFError
 from app.ai.pipeline import draft_email, parse_cv_bytes
@@ -41,6 +43,18 @@ from app.database import DATABASE_IS_SQLITE, async_session_factory, engine
 from app.jobs import job_manager
 from app.mailer import run_campaign_worker, send_test_email
 from app.models import Base, CampaignStatus, SandboxOutbox, SuppressedEmail
+from app.oauth_flow import (
+    OAUTH_STATE_COOKIE,
+    OAUTH_STATE_TTL_SECONDS,
+    OAuthFlowError,
+    build_google_authorize_url,
+    create_oauth_state,
+    exchange_code_and_store_token,
+    oauth_status_summary,
+    render_oauth_callback_html,
+    request_is_https,
+    verify_oauth_state,
+)
 from app.sandbox import DEMO_SENDER_EMAIL, SAMPLE_CV_FILENAME, build_sample_cv_pdf
 from app.security import PDFValidationError, rate_limiter, validate_pdf_content
 from app.seed import seed_companies_from_csv
@@ -424,13 +438,106 @@ async def api_ai_draft(req: AIDraftRequest, request: Request):
     return draft.model_dump()
 
 
+# ── Gmail OAuth2 consent flow ────────────────────────────────────────────────
+
+class OAuthDisconnectRequest(BaseModel):
+    email: str
+
+
+@app.get("/api/oauth/google/status")
+def api_google_oauth_status(email: str = ""):
+    return oauth_status_summary(email=email)
+
+
+@app.get("/api/oauth/google/login")
+def api_google_oauth_login(
+    request: Request,
+    email_hint: str = "",
+    popup: bool = True,
+):
+    state = create_oauth_state(popup=popup)
+    try:
+        authorize_url = build_google_authorize_url(
+            request,
+            state=state,
+            email_hint=email_hint,
+        )
+    except OAuthNotConfigured as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+    response = RedirectResponse(url=authorize_url, status_code=status.HTTP_302_FOUND)
+    response.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=state,
+        max_age=OAUTH_STATE_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=request_is_https(request),
+    )
+    return response
+
+
+@app.get("/api/oauth/google/callback", response_class=HTMLResponse)
+async def api_google_oauth_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+):
+    popup = True
+    try:
+        payload = verify_oauth_state(state, request.cookies.get(OAUTH_STATE_COOKIE))
+        popup = bool(payload.get("p", 1))
+        if error:
+            raise OAuthFlowError(f"Google authorization failed ({error}).")
+        if not code:
+            raise OAuthFlowError("Missing authorization code from Google.")
+        email = await exchange_code_and_store_token(request, code=code)
+        html_body = render_oauth_callback_html(
+            success=True,
+            email=email,
+            popup=popup,
+        )
+    except (OAuthFlowError, OAuthNotConfigured) as exc:
+        html_body = render_oauth_callback_html(
+            success=False,
+            error_message=str(exc),
+            popup=popup,
+        )
+    except Exception:
+        logger.exception("Unexpected error during Google OAuth callback")
+        html_body = render_oauth_callback_html(
+            success=False,
+            error_message="Unexpected error while connecting Gmail.",
+            popup=popup,
+        )
+
+    response = HTMLResponse(content=html_body, status_code=status.HTTP_200_OK)
+    response.delete_cookie(key=OAUTH_STATE_COOKIE)
+    return response
+
+
+@app.post("/api/oauth/google/disconnect")
+def api_google_oauth_disconnect(req: OAuthDisconnectRequest):
+    email = (req.email or "").strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a valid email address.",
+        )
+    removed = OAuthTokenStore(fernet_key=config.TOKEN_ENCRYPTION_KEY).delete(email)
+    return {"success": True, "disconnected": removed, "email": email}
+
+
 # ── Test email ───────────────────────────────────────────────────────────────
 
 @app.post("/api/test-email")
 async def api_test_email(
     request: Request,
     sender_email: str = Form(...),
-    app_password: str = Form(...),
+    app_password: str = Form(""),
     name: str = Form(...),
     role: str = Form(...),
     academic_background: str = Form(""),

@@ -794,6 +794,14 @@
     .demo-banner__text { font-size: 12.5px; color: var(--ink-2); }
     .demo-banner__close { margin-left: auto; }
 
+    /* ---------- Gmail OAuth card ---------- */
+    .oauth-card { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2, #faf8f5); }
+    .oauth-card__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .oauth-card__info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .oauth-card__email { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .oauth-card__note { margin-top: 6px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+    .oauth-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
     /* ---------- outbox drawer ---------- */
     dialog.outbox { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: min(460px, 100vw); height: 100dvh; margin: auto; padding: 0; border: none; background: var(--surface); border-left: 1px solid var(--line); border-radius: 0; }
     dialog.outbox::backdrop { background: rgba(23, 26, 24, .58); }
@@ -1284,7 +1292,7 @@
             <span class="step__index" aria-hidden="true">04</span>
             <div>
               <h2 class="step__title" id="senderHeading">Sending account</h2>
-              <p class="step__hint">Mail goes out through Gmail’s SMTP. Your App Password is used for this batch and discarded afterwards.</p>
+              <p class="step__hint" id="senderHint">Mail goes out through Gmail’s SMTP. Your App Password is used for this batch and discarded afterwards.</p>
             </div>
           </div>
 
@@ -1296,7 +1304,7 @@
               <input id="inputSenderEmail" class="input" type="email" placeholder="you@gmail.com" autocomplete="email" required>
             </div>
 
-            <div class="field">
+            <div class="field" id="smtpAppPasswordField">
               <label class="label" for="inputAppPassword">
                 <span class="label__text">Gmail App Password <span class="req" aria-hidden="true">*</span></span>
                 <span class="opt">16 characters</span>
@@ -1318,7 +1326,32 @@
             </div>
           </div>
 
-          <div class="disclosure">
+          <div id="oauthPanel" class="oauth-card hidden">
+            <div id="oauthDisconnected" class="oauth-card__row">
+              <div>
+                <div class="oauth-card__email">Google OAuth2 (recommended)</div>
+                <p class="oauth-card__note">Sign in with Google to authorize sending from your Gmail without an App Password.</p>
+              </div>
+              <div class="oauth-card__actions">
+                <button id="btnConnectGoogle" class="btn btn--secondary" type="button">Connect Gmail with Google</button>
+              </div>
+            </div>
+            <div id="oauthConnected" class="oauth-card__row hidden">
+              <div class="oauth-card__info">
+                <span class="pill pill--success">Connected</span>
+                <span id="oauthConnectedEmail" class="oauth-card__email"></span>
+              </div>
+              <div class="oauth-card__actions">
+                <button id="btnSwitchGoogle" class="btn btn--secondary btn--sm" type="button">Switch account</button>
+                <button id="btnDisconnectGoogle" class="btn btn--secondary btn--sm" type="button">Disconnect</button>
+              </div>
+            </div>
+            <p id="oauthUnconfigured" class="oauth-card__note hidden">
+              Gmail OAuth is enabled, but <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, or <code>TOKEN_ENCRYPTION_KEY</code> is missing on the server.
+            </p>
+          </div>
+
+          <div class="disclosure" id="smtpHelpDisclosure">
             <button id="btnToggleAppPasswordHelp" class="disclosure__trigger" type="button" aria-expanded="false" aria-controls="helpBody">
               <span>Where do I find my Gmail App Password?</span>
               <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
@@ -1545,6 +1578,7 @@
     let aiDrafts = {};
     let currentDraftCompanyId = null;
     let currentMatchedSkills = [];
+    let oauthState = { enabled: false, configured: false, connected: false, email: '' };
     let aiSessionId = sessionStorage.getItem('openjobjo-ai-session');
     if (!aiSessionId) {
       aiSessionId = (window.crypto && crypto.randomUUID)
@@ -1603,13 +1637,24 @@
     const uploadBanner = document.getElementById('uploadBanner');
     const uploadModeInputs = document.querySelectorAll('input[name="companyUploadMode"]');
 
+    const senderHint = document.getElementById('senderHint');
     const inputSenderEmail = document.getElementById('inputSenderEmail');
+    const smtpAppPasswordField = document.getElementById('smtpAppPasswordField');
     const inputAppPassword = document.getElementById('inputAppPassword');
     const btnTogglePassword = document.getElementById('btnTogglePassword');
     const eyeIcon = document.getElementById('eyeIcon');
     const eyeOffIcon = document.getElementById('eyeOffIcon');
+    const smtpHelpDisclosure = document.getElementById('smtpHelpDisclosure');
     const btnToggleAppPasswordHelp = document.getElementById('btnToggleAppPasswordHelp');
     const helpBody = document.getElementById('helpBody');
+    const oauthPanel = document.getElementById('oauthPanel');
+    const oauthDisconnected = document.getElementById('oauthDisconnected');
+    const oauthConnected = document.getElementById('oauthConnected');
+    const oauthConnectedEmail = document.getElementById('oauthConnectedEmail');
+    const oauthUnconfigured = document.getElementById('oauthUnconfigured');
+    const btnConnectGoogle = document.getElementById('btnConnectGoogle');
+    const btnSwitchGoogle = document.getElementById('btnSwitchGoogle');
+    const btnDisconnectGoogle = document.getElementById('btnDisconnectGoogle');
 
     const previewCompanyBadge = document.getElementById('previewCompanyBadge');
     const previewFrom = document.getElementById('previewFrom');
@@ -1764,6 +1809,9 @@
       btnSendTest.classList.add('hidden');
       inputSenderEmail.disabled = true;
       inputAppPassword.disabled = true;
+      btnConnectGoogle.disabled = true;
+      btnSwitchGoogle.disabled = true;
+      btnDisconnectGoogle.disabled = true;
       demoBanner.classList.remove('hidden');
       showToast('Demo mode on — simulated delivery, no Gmail needed.', 'info');
       loadSampleCv();
@@ -1786,6 +1834,9 @@
       btnSendTest.classList.remove('hidden');
       inputSenderEmail.disabled = false;
       inputAppPassword.disabled = false;
+      btnConnectGoogle.disabled = false;
+      btnSwitchGoogle.disabled = false;
+      btnDisconnectGoogle.disabled = false;
       demoBanner.classList.add('hidden');
       showToast('Exited demo mode.', 'info');
     }
@@ -2515,6 +2566,133 @@
     });
 
     /* ------------------------------------------------------------
+       Gmail OAuth2 flow
+       ------------------------------------------------------------ */
+    function renderOAuthUI() {
+      const enabled = Boolean(oauthState.enabled);
+      oauthPanel.classList.toggle('hidden', !enabled);
+      smtpAppPasswordField.classList.toggle('hidden', enabled);
+      smtpHelpDisclosure.classList.toggle('hidden', enabled);
+      inputAppPassword.required = !enabled;
+
+      if (enabled) {
+        senderHint.textContent = 'Mail goes out directly from your Gmail via Google OAuth2 (HTTPS). No App Password needed.';
+        const configured = Boolean(oauthState.configured);
+        oauthUnconfigured.classList.toggle('hidden', configured);
+        oauthDisconnected.classList.toggle('hidden', !configured || Boolean(oauthState.connected));
+        oauthConnected.classList.toggle('hidden', !configured || !Boolean(oauthState.connected));
+        if (oauthState.connected && oauthState.email) {
+          oauthConnectedEmail.textContent = oauthState.email;
+        }
+      } else {
+        senderHint.textContent = 'Mail goes out through Gmail’s SMTP. Your App Password is used for this batch and discarded afterwards.';
+      }
+    }
+
+    async function refreshOAuthStatus(emailOverride = '') {
+      const targetEmail = (emailOverride || inputSenderEmail.value || '').trim().toLowerCase();
+      try {
+        const qs = targetEmail ? `?email=${encodeURIComponent(targetEmail)}` : '';
+        const res = await fetch(`/api/oauth/google/status${qs}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        oauthState = {
+          enabled: Boolean(data.enabled),
+          configured: Boolean(data.configured),
+          connected: Boolean(data.connected),
+          email: data.email || targetEmail,
+        };
+        renderOAuthUI();
+      } catch (err) {
+        // Ignore network probe failures on initial load.
+      }
+    }
+
+    function startGoogleOAuth() {
+      const hint = inputSenderEmail.value.trim();
+      const params = new URLSearchParams({ popup: '1' });
+      if (hint) params.set('email_hint', hint);
+      const popupUrl = `/api/oauth/google/login?${params.toString()}`;
+      const win = window.open(
+        popupUrl,
+        'openjobjo-google-oauth',
+        'width=520,height=660,menubar=no,toolbar=no,status=no'
+      );
+      if (!win) {
+        params.set('popup', '0');
+        window.location.href = `/api/oauth/google/login?${params.toString()}`;
+      }
+    }
+
+    async function disconnectGoogleOAuth() {
+      const targetEmail = (oauthState.email || inputSenderEmail.value || '').trim().toLowerCase();
+      if (!targetEmail) return;
+      btnDisconnectGoogle.disabled = true;
+      try {
+        const res = await fetch('/api/oauth/google/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: targetEmail }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Could not disconnect Gmail.');
+        oauthState.connected = false;
+        renderOAuthUI();
+        showToast(`Disconnected ${targetEmail}.`, 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btnDisconnectGoogle.disabled = false;
+      }
+    }
+
+    btnConnectGoogle.addEventListener('click', startGoogleOAuth);
+    btnSwitchGoogle.addEventListener('click', startGoogleOAuth);
+    btnDisconnectGoogle.addEventListener('click', disconnectGoogleOAuth);
+
+    let oauthCheckTimer = null;
+    inputSenderEmail.addEventListener('input', () => {
+      if (!oauthState.enabled) return;
+      clearTimeout(oauthCheckTimer);
+      oauthCheckTimer = setTimeout(() => refreshOAuthStatus(), 250);
+    });
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'openjobjo:oauth-success' && data.email) {
+        inputSenderEmail.value = data.email;
+        updateLivePreview();
+        refreshOAuthStatus(data.email);
+        showToast(`Connected Gmail: ${data.email}`, 'success');
+      } else if (data.type === 'openjobjo:oauth-error') {
+        showToast(data.message || 'Could not connect Gmail.', 'error');
+      }
+    });
+
+    function initOAuthOnLoad() {
+      const params = new URLSearchParams(window.location.search);
+      const oauthEmail = params.get('oauth_email');
+      const oauthError = params.get('oauth_error');
+      if (oauthEmail) {
+        inputSenderEmail.value = oauthEmail;
+        updateLivePreview();
+        showToast(`Connected Gmail: ${oauthEmail}`, 'success');
+      } else if (oauthError) {
+        showToast(oauthError, 'error');
+      }
+      if (oauthEmail !== null || oauthError !== null) {
+        params.delete('oauth_email');
+        params.delete('oauth_error');
+        const nextQs = params.toString();
+        const cleanUrl = window.location.pathname + (nextQs ? `?${nextQs}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+      refreshOAuthStatus(oauthEmail || '');
+    }
+
+    /* ------------------------------------------------------------
        Form payload + validation
        ------------------------------------------------------------ */
     function getFormData(useDemo = false) {
@@ -2522,6 +2700,7 @@
       const role = inputRole.value.trim();
       const senderEmail = inputSenderEmail.value.trim();
       const appPassword = inputAppPassword.value.trim();
+      const usingOAuth = Boolean(oauthState.enabled && !useDemo);
 
       if (!useDemo) {
         if (!name) {
@@ -2539,15 +2718,27 @@
           dropzone.focus();
           return null;
         }
-        if (!senderEmail || !senderEmail.includes('@gmail.com')) {
-          showToast('Enter a valid @gmail.com sender address.', 'error');
-          inputSenderEmail.focus();
-          return null;
-        }
-        if (!appPassword || appPassword.replace(/\s+/g, '').length < 16) {
-          showToast('Enter the 16-character Gmail App Password.', 'error');
-          inputAppPassword.focus();
-          return null;
+        if (usingOAuth) {
+          if (!oauthState.configured) {
+            showToast('Gmail OAuth is not configured on the server yet.', 'error');
+            return null;
+          }
+          if (!senderEmail || !senderEmail.includes('@') || !oauthState.connected) {
+            showToast('Connect your Gmail account with Google before sending.', 'error');
+            btnConnectGoogle.focus();
+            return null;
+          }
+        } else {
+          if (!senderEmail || !senderEmail.includes('@gmail.com')) {
+            showToast('Enter a valid @gmail.com sender address.', 'error');
+            inputSenderEmail.focus();
+            return null;
+          }
+          if (!appPassword || appPassword.replace(/\s+/g, '').length < 16) {
+            showToast('Enter the 16-character Gmail App Password.', 'error');
+            inputAppPassword.focus();
+            return null;
+          }
         }
       }
 
@@ -2560,7 +2751,7 @@
       fd.append('template_id', selectTemplate.value);
       fd.append('custom_note', inputCustomNote.value.trim());
       fd.append('sender_email', senderEmail || (demoMode ? 'demo@openjobjo.local' : 'you@gmail.com'));
-      if (!useDemo) {
+      if (!useDemo && !usingOAuth) {
         fd.append('app_password', appPassword);
       }
       fd.append('cv_file', selectedFile);
@@ -2896,6 +3087,7 @@
        Start
        ------------------------------------------------------------ */
     fetchCompanies();
+    initOAuthOnLoad();
   </script>
 </body>
 </html>

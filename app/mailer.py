@@ -6,8 +6,10 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.adapters import factory as delivery_factory
 from app.adapters.base import EmailDeliveryAdapter
 from app.adapters.mime import build_message  # noqa: F401  (re-exported for compatibility)
+from app.adapters.oauth import OAuthNotConfigured
 from app.adapters.smtp import SmtpGmailAdapter
 from app.campaign_store import update_campaign
 from app.companies import Company
@@ -75,31 +77,45 @@ def send_test_email(
     cv_filename: str
 ) -> Tuple[bool, str]:
     """Send a single test email directly to the applicant's own inbox."""
-    adapter = SmtpGmailAdapter(sender_email, app_password)
-    subject, body = render_email(
-        template_id=profile_data.get("template_id", "internship"),
-        name=profile_data.get("name", "Applicant"),
-        role=profile_data.get("role", "Software Development"),
-        academic_background=profile_data.get("academic_background", ""),
-        company="[Preview Company / Your Inbox]",
-        phone=profile_data.get("phone", ""),
-        portfolio_url=profile_data.get("portfolio_url", ""),
-        custom_note=profile_data.get("custom_note", ""),
+    adapter = delivery_factory.build_adapter(
+        "live",
+        sender_email=sender_email,
+        app_password=app_password,
     )
-    subject = f"[TEST PREVIEW] {subject}"
+    try:
+        auth_ok, auth_msg = adapter.verify()
+        if not auth_ok:
+            return False, auth_msg
 
-    result = adapter.send(
-        recipient_email=sender_email,
-        subject=subject,
-        body=body,
-        cv_bytes=cv_bytes,
-        cv_filename=cv_filename,
-        metadata={"mode": "live", "job_id": "test", "campaign_id": None},
-    )
+        subject, body = render_email(
+            template_id=profile_data.get("template_id", "internship"),
+            name=profile_data.get("name", "Applicant"),
+            role=profile_data.get("role", "Software Development"),
+            academic_background=profile_data.get("academic_background", ""),
+            company="[Preview Company / Your Inbox]",
+            phone=profile_data.get("phone", ""),
+            portfolio_url=profile_data.get("portfolio_url", ""),
+            custom_note=profile_data.get("custom_note", ""),
+        )
+        subject = f"[TEST PREVIEW] {subject}"
 
-    if result.success:
-        return True, f"Test email successfully sent to {sender_email}! Check your inbox and spam folder."
-    return False, f"Failed to send test email: {result.message}"
+        try:
+            result = adapter.send(
+                recipient_email=sender_email,
+                subject=subject,
+                body=body,
+                cv_bytes=cv_bytes,
+                cv_filename=cv_filename,
+                metadata={"mode": "live", "job_id": "test", "campaign_id": None},
+            )
+        except OAuthNotConfigured as exc:
+            return False, str(exc)
+
+        if result.success:
+            return True, f"Test email successfully sent to {sender_email}! Check your inbox and spam folder."
+        return False, f"Failed to send test email: {result.message}"
+    finally:
+        adapter.close()
 
 
 def run_campaign_worker(
