@@ -284,7 +284,7 @@ and tests continue to use `Base.metadata.create_all`.
     `GMAIL_OAUTH_ENABLED=true` and no `app_password`, the live branch selects
     `GmailOAuthAdapter` and verifies a stored encrypted token for
     `sender_email` instead.
-  - Sandbox: `sender_email` defaults to `demo@reachtech.local`,
+  - Sandbox: `sender_email` defaults to `demo@openjobjo.local`,
     `app_password` is ignored, and `cv_file` is optional. If absent, the
     built-in sample CV is used. No credential verification. Enforced against the
     sandbox limiter (1 active, `SANDBOX_MAX_PER_IP_PER_HOUR` per hour) and the
@@ -295,7 +295,7 @@ and tests continue to use `Base.metadata.create_all`.
   filename/size, MIME validity, timestamp. Unknown/empty job id returns an empty
   list.
 - `GET /api/sandbox/sample-cv` → `application/pdf`, the generated sample CV with
-  `Content-Disposition: attachment; filename="ReachTech_Sample_CV.pdf"`.
+  `Content-Disposition: attachment; filename="OpenJobJo_Sample_CV.pdf"`.
 - `GET /api/campaigns/{id}` adds `mode` and includes the campaign DB id.
 - `POST /api/public/opt-out` is unchanged and gets its first UI consumer.
 

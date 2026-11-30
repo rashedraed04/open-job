@@ -1,8 +1,8 @@
 # Session Summary — Company Uploads and Production Readiness
 
-**Project:** ReachTech / CV Email Automation  
+**Project:** OpenJobJo / OpenJobJo  
 **Session date:** 2026-11-30  
-**Repository:** `C:\Users\ASUS\Desktop\Email_Automation`  
+**Repository:** `C:\Users\ASUS\Desktop\OpenJobJo`  
 **Scope completed:** Phase 2 backend, Phase 3 frontend, PostgreSQL/Supabase deployment readiness.
 
 ---

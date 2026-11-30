@@ -127,7 +127,7 @@ def test_sandbox_writes_no_live_delivery_logs(test_client: TestClient):
     with sync_session_factory() as session:
         logs = (
             session.query(DeliveryLog)
-            .filter(DeliveryLog.sender_email == "demo@reachtech.local")
+            .filter(DeliveryLog.sender_email == "demo@openjobjo.local")
             .all()
         )
     assert logs == []
@@ -148,7 +148,7 @@ def test_sandbox_outbox_scoped_and_capped(test_client: TestClient):
                 SandboxOutbox(
                     job_id="cap-job",
                     company_name=f"Company {i}",
-                    sender_email="demo@reachtech.local",
+                    sender_email="demo@openjobjo.local",
                     recipient_email=f"info{i}@company.com",
                     subject=f"Subject {i}",
                     body=f"Body {i}",

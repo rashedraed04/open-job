@@ -1,7 +1,7 @@
 """Built-in sample CV and demo profile for the recruiter sandbox mode."""
 
-SAMPLE_CV_FILENAME = "ReachTech_Sample_CV.pdf"
-DEMO_SENDER_EMAIL = "demo@reachtech.local"
+SAMPLE_CV_FILENAME = "OpenJobJo_Sample_CV.pdf"
+DEMO_SENDER_EMAIL = "demo@openjobjo.local"
 DEMO_COMPANY_COUNT = 6
 
 DEMO_PROFILE = {

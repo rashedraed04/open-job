@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 DATABASE_URL = os.getenv(
-    "DATABASE_URL", "sqlite+aiosqlite:///./email_automation.db"
+    "DATABASE_URL", "sqlite+aiosqlite:///./openjobjo.db"
 )
 
 

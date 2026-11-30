@@ -32,7 +32,7 @@ def test_worker_completes_and_updates_campaign():
 
     run_campaign_worker(
         job,
-        "demo@reachtech.local",
+        "demo@openjobjo.local",
         adapter,
         {
             "template_id": "internship",
@@ -60,7 +60,7 @@ def test_worker_uses_approved_ai_draft_override():
 
     run_campaign_worker(
         job,
-        "demo@reachtech.local",
+        "demo@openjobjo.local",
         adapter,
         {
             "template_id": "internship",

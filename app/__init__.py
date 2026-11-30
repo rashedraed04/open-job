@@ -1,1 +1,1 @@
-"""CV Email Automation Web Application Package."""
+"""OpenJobJo Web Application Package."""

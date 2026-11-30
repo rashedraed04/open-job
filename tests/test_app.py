@@ -1,4 +1,4 @@
-"""Automated test suite for CV Email Automation Web App.
+"""Automated test suite for OpenJobJo Web App.
 
 Uses a temporary file-based SQLite database so tests are isolated
 and do not pollute the production DB.

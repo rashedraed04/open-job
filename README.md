@@ -1,4 +1,4 @@
-# ReachTech
+# OpenJobJo
 
 A CV-to-email outreach service for sending a personalized application to a curated
 list of tech companies — built around **safety guardrails**, **deterministic AI

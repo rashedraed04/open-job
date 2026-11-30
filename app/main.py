@@ -1,4 +1,4 @@
-"""FastAPI Web Application for CV Email Automation."""
+"""FastAPI Web Application for OpenJobJo."""
 
 import asyncio
 import json
@@ -73,7 +73,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="CV Email Automation",
+    title="OpenJobJo",
     description="A simple, public, zero-login tool for job seekers to reach curated tech companies.",
     version="1.0.0",
     lifespan=lifespan
@@ -764,7 +764,7 @@ def api_sandbox_sample_cv():
     return Response(
         content=build_sample_cv_pdf(),
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="ReachTech_Sample_CV.pdf"'},
+        headers={"Content-Disposition": 'attachment; filename="OpenJobJo_Sample_CV.pdf"'},
     )
 
 

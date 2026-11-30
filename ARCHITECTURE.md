@@ -1,4 +1,4 @@
-# ReachTech (`Email_Automation`) — Complete Project Architecture & AI Context Guide
+# OpenJobJo (`OpenJobJo`) — Complete Project Architecture & AI Context Guide
 
 > **Purpose of this document:** A single, exhaustive technical reference so any AI coding assistant or developer can immediately understand the entire codebase, architecture, data flows, database schema, security invariants, test suite, known gaps, and hosting requirements without re-reading every file.
 
@@ -6,7 +6,7 @@
 
 ## 1. High-Level Overview
 
-**ReachTech** (`pyproject.toml` name: `cv-email-automation`) is a zero-login, full-stack web application that lets a job seeker upload a PDF CV, extract and review structured skills/projects via a grounded two-stage Gemini AI pipeline, draft company-specific application emails with code-enforced anti-hallucination guardrails, and send them either in a **simulated sandbox** or **live via Gmail** with real-time Server-Sent Events (SSE) progress streaming.
+**OpenJobJo** (`pyproject.toml` name: `openjobjo`) is a zero-login, full-stack web application that lets a job seeker upload a PDF CV, extract and review structured skills/projects via a grounded two-stage Gemini AI pipeline, draft company-specific application emails with code-enforced anti-hallucination guardrails, and send them either in a **simulated sandbox** or **live via Gmail** with real-time Server-Sent Events (SSE) progress streaming.
 
 It is the full-stack evolution of the legacy CLI script in `legacy/send_automation.py` (which is git-ignored along with personal PDFs).
 
@@ -65,7 +65,7 @@ flowchart TD
 ## 3. Repository & Module Tree
 
 ```text
-Email_Automation/
+OpenJobJo/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py               # FastAPI app, lifespan hook, CORS, all 15 HTTP/SSE routes (543 lines)
@@ -170,7 +170,7 @@ Email_Automation/
 | `POST /api/campaigns/{job_id}/cancel` | `api_cancel_campaign` | Sets `cancel_event` on `CampaignJob`, marks job + DB `Campaign` row `cancelled`. |
 | `GET /api/campaigns/{job_id}` | `api_get_campaign_status` | Polling fallback returning `job.to_dict()` (includes last 20 log lines). |
 | `GET /api/sandbox/outbox` | `api_sandbox_outbox` | Returns up to 200 simulated deliveries (optionally filtered by `?job_id=...`). |
-| `GET /api/sandbox/sample-cv` | `api_sandbox_sample_cv` | Returns the generated `ReachTech_Sample_CV.pdf` bytes. |
+| `GET /api/sandbox/sample-cv` | `api_sandbox_sample_cv` | Returns the generated `OpenJobJo_Sample_CV.pdf` bytes. |
 
 ---
 
@@ -265,7 +265,7 @@ Never violate these invariants when modifying the codebase:
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./email_automation.db` | Async SQLAlchemy DB URL (`postgresql+asyncpg://...` in Docker/prod). |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./openjobjo.db` | Async SQLAlchemy DB URL (`postgresql+asyncpg://...` in Docker/prod). |
 | `COMPANIES_CSV_PATH` | `./companies.sample.csv` | Seed CSV path (`name,email[,tech_stack,city]`). |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS allowlist. |
 | `DEMO_MODE` | `false` (`.env.example`/`docker-compose`: `true`) | Forces `MockGeminiClient` (note: sandbox mode in UI is driven by `mode=sandbox`). |

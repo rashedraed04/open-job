@@ -107,7 +107,7 @@ def test_sandbox_writes_outbox_and_never_uses_smtp(tmp_path, monkeypatch):
             "job_id": "j1",
             "company_id": 1,
             "company_name": "Northstar Labs",
-            "sender_email": "demo@reachtech.local",
+            "sender_email": "demo@openjobjo.local",
             "campaign_id": None,
         },
     )
@@ -309,7 +309,7 @@ def test_prune_sandbox_outbox_keeps_newest_rows():
                 SandboxOutbox(
                     job_id="retention-test",
                     company_name=f"Company {i}",
-                    sender_email="demo@reachtech.local",
+                    sender_email="demo@openjobjo.local",
                     recipient_email="hello@example.test",
                     subject=f"S{i}",
                     body="B",

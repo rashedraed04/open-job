@@ -63,7 +63,7 @@ def test_new_tables_roundtrip():
     from app.models import SandboxOutbox, OAuthToken
     with sync_session_factory() as s:
         s.add(SandboxOutbox(
-            job_id="job-1", company_name="Northstar Labs", sender_email="demo@reachtech.local",
+            job_id="job-1", company_name="Northstar Labs", sender_email="demo@openjobjo.local",
             recipient_email="info@Northstar Labs.com", subject="Hi", body="Body",
             cv_filename="cv.pdf", cv_size_bytes=10, mime_valid=True,
         ))
@@ -211,7 +211,7 @@ Expected: 16 passed.
 
 **Interfaces:**
 - Produces: `SandboxAdapter(session_factory=sync_session_factory, latency_seconds=SANDBOX_DELAY_SECONDS, sleep=time.sleep)`.
-- Produces: `SAMPLE_CV_FILENAME = "ReachTech_Sample_CV.pdf"`, `DEMO_PROFILE: dict[str, str]`, `DEMO_COMPANY_COUNT = 6`, `build_sample_cv_pdf() -> bytes`.
+- Produces: `SAMPLE_CV_FILENAME = "OpenJobJo_Sample_CV.pdf"`, `DEMO_PROFILE: dict[str, str]`, `DEMO_COMPANY_COUNT = 6`, `build_sample_cv_pdf() -> bytes`.
 - `DEMO_PROFILE` keys: `template_id`, `name`, `role`, `academic_background`, `phone`, `portfolio_url`, `custom_note`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -230,7 +230,7 @@ def test_sandbox_writes_outbox_and_never_uses_smtp(tmp_path, monkeypatch):
     result = adapter.send(
         "info@Northstar Labs.com", "Subject", "Body", pdf, "cv.pdf",
         {"job_id": "j1", "company_id": 1, "company_name": "Northstar Labs",
-         "sender_email": "demo@reachtech.local", "campaign_id": None},
+         "sender_email": "demo@openjobjo.local", "campaign_id": None},
     )
     assert result.success is True and result.status == "sent"
     assert sleeps == [0.5]
@@ -449,7 +449,7 @@ def test_worker_completes_and_updates_campaign():
         def send(self, *a, **k): return DeliveryResult(True, "sent")
         def close(self): pass
     job = CampaignJob("j", "127.0.0.1", 1, mode="sandbox", campaign_id=None)
-    run_campaign_worker(job, "demo@reachtech.local", FakeAdapter(), {
+    run_campaign_worker(job, "demo@openjobjo.local", FakeAdapter(), {
         "template_id": "internship", "name": "Layla", "role": "IT",
         "academic_background": "", "phone": "", "portfolio_url": "", "custom_note": "",
     }, [Company(1, "Northstar Labs", "info@Northstar Labs.com")], b"%PDF-1.4 x", "cv.pdf")
@@ -553,13 +553,13 @@ Expected: FAIL — `mode`/sandbox routes missing.
 - Reject modes outside `{"live", "sandbox"}` with 400.
 - Rate limit before work: sandbox → `can_start_sandbox`, live → `can_start_campaign`.
 - CV: read and validate the upload when present; sandbox with no upload uses `build_sample_cv_pdf()` and `SAMPLE_CV_FILENAME`; live with no upload returns 400.
-- Sender: sandbox defaults to `demo@reachtech.local` and ignores the password; live requires a valid sender and a working adapter `verify()` (SMTP App Password or stored OAuth token) before creating anything.
+- Sender: sandbox defaults to `demo@openjobjo.local` and ignores the password; live requires a valid sender and a working adapter `verify()` (SMTP App Password or stored OAuth token) before creating anything.
 - Build adapter via `build_adapter(mode, sender_email=..., app_password=...)`.
 - Create job with `mode`; create campaign row via `await create_campaign(ip, mode, len(selected))`; set `job.campaign_id`; on failure mark the job failed and return 503/400.
 - Start the thread with `adapter=adapter`, no password.
 - Cancel route: after a successful cancel, `await asyncio.to_thread(update_campaign, job.campaign_id, CampaignStatus.cancelled)`.
 - `/api/sandbox/outbox`: query `SandboxOutbox` by `job_id`, `order_by(created_at.desc(), id.desc())`, `limit(200)`, return JSON-safe fields (`created_at.isoformat()`).
-- `/api/sandbox/sample-cv`: `Response(content=build_sample_cv_pdf(), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="ReachTech_Sample_CV.pdf"'})`.
+- `/api/sandbox/sample-cv`: `Response(content=build_sample_cv_pdf(), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="OpenJobJo_Sample_CV.pdf"'})`.
 - `GET /api/campaigns/{id}` already returns `to_dict()`, now including `mode` and `campaign_id`.
 
 - [ ] **Step 4: Run the integration tests**
@@ -597,7 +597,7 @@ Expected: all tests pass (existing 16 + new).
 - [ ] **Step 2: Add demo state and behaviour**
 
 - Add `let demoMode = false; let demoSampleFile = null;`
-- `enterDemoMode()`: set `demoMode=true`; fill `inputName`, `inputRole`, `inputAcademic`, `inputPhone`, `inputPortfolio`, `inputCustomNote` with the demo profile; select the first 6 companies; render the list; fetch `/api/sandbox/sample-cv`, convert the blob to a `File` named `ReachTech_Sample_CV.pdf`, call `handleFileSelect(file)`; disable `inputSenderEmail`/`inputAppPassword` and mark the sender section “Not required in demo mode”; hide `btnSendTest`; show banner; `updateSelectedCount(); updateLivePreview();`.
+- `enterDemoMode()`: set `demoMode=true`; fill `inputName`, `inputRole`, `inputAcademic`, `inputPhone`, `inputPortfolio`, `inputCustomNote` with the demo profile; select the first 6 companies; render the list; fetch `/api/sandbox/sample-cv`, convert the blob to a `File` named `OpenJobJo_Sample_CV.pdf`, call `handleFileSelect(file)`; disable `inputSenderEmail`/`inputAppPassword` and mark the sender section “Not required in demo mode”; hide `btnSendTest`; show banner; `updateSelectedCount(); updateLivePreview();`.
 - `exitDemoMode()`: clear demo-filled fields, remove the sample file if still attached, select all companies, re-enable sender inputs, restore `btnSendTest`, hide banner, reset labels and estimate.
 - Demo profile values are constants in the script (Layla Haddad, Junior IT / frontend, University of Jordan, etc.).
 - `getFormData()` takes `{ demo }`: in demo, skip sender/password validation, append `mode=sandbox`, omit password; in live, append `mode=live` and keep current validation.

@@ -41,7 +41,7 @@ def test_new_tables_roundtrip():
         s.add(SandboxOutbox(
             job_id=f"job-{uuid.uuid4()}",
             company_name="Northstar Labs",
-            sender_email="demo@reachtech.local",
+            sender_email="demo@openjobjo.local",
             recipient_email="hello@northstarlabs.example",
             subject="Hi",
             body="Body",

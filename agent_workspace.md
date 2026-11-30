@@ -1,4 +1,4 @@
-# Project Rules: CV Email Automation Platform
+# Project Rules: OpenJobJo Platform
 
 ## Tech Stack
 - Backend: Python 3.11+, FastAPI, Pydantic v2
@@ -62,7 +62,7 @@ excluded from Git and Docker builds.
 ## Key Environment Variables
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `sqlite+aiosqlite:///./email_automation.db` | Async DB connection string |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./openjobjo.db` | Async DB connection string |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS origins |
 | `SEND_COOLDOWN_DAYS` | `30` | Days before re-sending to same recipient is allowed |
 | `COMPANIES_CSV_PATH` | `./companies.sample.csv` | Path to seed CSV (fictional sample by default) |

@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# ReachTech — local stack (FastAPI + PostgreSQL)
+# OpenJobJo — local stack (FastAPI + PostgreSQL)
 #
 #   docker compose up --build
 #
@@ -11,15 +11,15 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: reachtech
-      POSTGRES_PASSWORD: reachtech
-      POSTGRES_DB: reachtech
+      POSTGRES_USER: openjobjo
+      POSTGRES_PASSWORD: openjobjo
+      POSTGRES_DB: openjobjo
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U reachtech -d reachtech"]
+      test: ["CMD-SHELL", "pg_isready -U openjobjo -d openjobjo"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,7 +30,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://reachtech:reachtech@db:5432/reachtech
+      DATABASE_URL: postgresql+asyncpg://openjobjo:openjobjo@db:5432/openjobjo
       COMPANIES_CSV_PATH: /app/companies.sample.csv
       ALLOWED_ORIGINS: http://localhost:8000
       DEMO_MODE: "true"

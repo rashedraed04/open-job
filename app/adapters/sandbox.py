@@ -45,7 +45,7 @@ class SandboxAdapter(EmailDeliveryAdapter):
         if isinstance(company_id, int) and company_id < 0:
             company_id = None
         company_name = str(metadata.get("company_name") or "")
-        sender_email = str(metadata.get("sender_email") or "demo@reachtech.local")
+        sender_email = str(metadata.get("sender_email") or "demo@openjobjo.local")
 
         message = build_message(
             sender_email=sender_email,

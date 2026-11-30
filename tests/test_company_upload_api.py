@@ -426,7 +426,7 @@ def test_worker_rechecks_suppression_for_custom_company():
 
     run_campaign_worker(
         job,
-        "demo@reachtech.local",
+        "demo@openjobjo.local",
         adapter,
         {
             "template_id": "internship",
