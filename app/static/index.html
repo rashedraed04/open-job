@@ -1,0 +1,2901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ReachTech sends a personalized CV and inquiry to 61 curated Jordanian tech companies directly from your own Gmail. No account, no stored data.">
+  <title>ReachTech — Send your CV to 61 Jordanian tech companies</title>
+  <meta name="theme-color" content="#f5f5f2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191b1a'/%3E%3Cpath d='M8.5 11.5h15v9h-15z' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3Cpath d='m9 12.2 7 4.6 7-4.6' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================================
+       ReachTech — design tokens
+       Surfaces are warm neutrals; a single ink-green is the only
+       signal color. Semantic colors exist only for state.
+       ============================================================ */
+    :root {
+      --bg: #f5f5f2;
+      --surface: #ffffff;
+      --surface-2: #faf9f6;
+      --line: #e5e3dc;
+      --line-2: #d5d2c7;
+
+      --ink: #191b1a;
+      --ink-2: #4d504c;
+      --ink-3: #6b6f69;
+
+      --accent: #0b6b57;
+      --accent-hover: #085545;
+      --accent-soft: #e9f2ee;
+      --accent-line: #c3dbd3;
+
+      --danger: #a3362e;
+      --danger-soft: #fbeeec;
+      --danger-line: #eccfcb;
+      --success: #1e6b48;
+      --success-soft: #e9f3ee;
+      --success-line: #cbe2d6;
+
+      --radius: 6px;
+      --shadow-sm: 0 1px 2px rgba(25, 27, 26, .05);
+      --shadow-md: 0 10px 28px -14px rgba(25, 27, 26, .22), 0 2px 6px rgba(25, 27, 26, .05);
+
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 14px/1.55 var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    h1, h2, h3, p { margin: 0; }
+    a { color: var(--accent); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+    a:hover { color: var(--accent-hover); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    svg { display: block; }
+    .hidden { display: none !important; }
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    ::selection { background: #cfe6de; color: #0c1714; }
+    * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: var(--line-2);
+      border: 3px solid transparent;
+      background-clip: padding-box;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: #bcb8ab; background-clip: padding-box; }
+
+    input, textarea { caret-color: var(--accent); }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ---------- shell ---------- */
+    .shell { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    @media (max-width: 640px) { .shell { padding: 0 16px; } }
+
+    /* ---------- header ---------- */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .site-header__inner {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      text-decoration: none;
+      min-width: 0;
+    }
+    .brand__mark {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+    }
+    .brand__name { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+    .brand__divider { width: 1px; height: 14px; background: var(--line-2); flex: none; }
+    .brand__context { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .header-meta__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .header-meta__item svg { color: var(--accent); flex: none; }
+    @media (max-width: 760px) {
+      .brand__divider, .brand__context { display: none; }
+      .header-meta__item--count { display: none; }
+    }
+
+    /* ---------- intro ---------- */
+    .intro { max-width: 740px; padding: 44px 0 32px; }
+    .intro h1 {
+      font-size: 34px;
+      line-height: 1.12;
+      letter-spacing: -.03em;
+      font-weight: 600;
+      text-wrap: balance;
+      margin-bottom: 14px;
+    }
+    .intro p { font-size: 15px; color: var(--ink-2); max-width: 64ch; }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      margin: 20px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .facts li { display: inline-flex; align-items: center; gap: 7px; }
+    .facts svg { color: var(--accent); flex: none; }
+    @media (max-width: 640px) {
+      .intro { padding: 30px 0 24px; }
+      .intro h1 { font-size: 26px; }
+      .intro p { font-size: 14px; }
+    }
+
+    /* ---------- workspace ---------- */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 396px;
+      gap: 32px;
+      align-items: start;
+      padding-bottom: 56px;
+    }
+    @media (max-width: 1020px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .rail { position: static !important; }
+      .rail .email-body { max-height: none; }
+    }
+
+    /* ---------- form sheet ---------- */
+    .sheet {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .sheet__section { padding: 24px; }
+    .sheet__section + .sheet__section { border-top: 1px solid var(--line); }
+    @media (max-width: 640px) { .sheet__section { padding: 20px 16px; } }
+
+    .step { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+    .step__index {
+      flex: none;
+      margin-top: 1px;
+      padding: 3px 5px;
+      border: 1px solid var(--accent-line);
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .step__title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+    .step__hint { margin-top: 3px; font-size: 12.5px; color: var(--ink-3); max-width: 62ch; }
+    .step__row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .step__row .step { margin-bottom: 0; }
+    @media (max-width: 560px) {
+      .step__row { flex-direction: column; align-items: stretch; gap: 10px; }
+      .step__row .count { align-self: flex-start; }
+    }
+
+    .count {
+      flex: none;
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface-2);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* ---------- fields ---------- */
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field--full { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .field-grid { grid-template-columns: 1fr; } }
+
+    .label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+    .label__text { display: inline-flex; align-items: baseline; gap: 3px; }
+    .req { color: var(--danger); }
+    .opt { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+
+    .input, .select, .textarea {
+      width: 100%;
+      border: 1px solid var(--line-2);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .input, .select { height: 38px; padding: 0 11px; }
+    .textarea { min-height: 66px; padding: 9px 11px; resize: vertical; line-height: 1.5; }
+    .input:hover, .select:hover, .textarea:hover { border-color: #c5c1b5; }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(11, 107, 87, .13);
+    }
+    .input::placeholder, .textarea::placeholder { color: var(--ink-3); opacity: 1; }
+    .input--mono { font-family: var(--mono); letter-spacing: .01em; }
+    .select {
+      appearance: none;
+      padding-right: 34px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6f69' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+    .field__hint { font-size: 12px; color: var(--ink-3); }
+    .field__hint a { font-weight: 500; }
+
+    .input-wrap { position: relative; }
+    .input-wrap .input { padding-right: 40px; }
+    .input-affordance {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+    }
+    .input-affordance:hover { background: var(--surface-2); color: var(--ink); }
+
+    /* ---------- dropzone ---------- */
+    .dropzone {
+      border: 1px dashed var(--line-2);
+      border-radius: 8px;
+      background: var(--surface-2);
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background-color .15s;
+    }
+    .dropzone:hover, .dropzone:focus-visible, .dropzone.is-dragging {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone__icon {
+      width: 36px;
+      height: 36px;
+      margin: 0 auto 10px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink-2);
+    }
+    .dropzone__title { font-size: 13.5px; font-weight: 600; }
+    .dropzone__meta { margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+    .dropzone__browse { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .file-row__main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .file-row__icon {
+      width: 30px;
+      height: 30px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: var(--success-soft);
+      color: var(--success);
+    }
+    .file-row__text { min-width: 0; display: block; }
+    .file-row__name { display: block; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-row__meta { display: block; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+    .file-row__remove {
+      flex: none;
+      border: 0;
+      background: none;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-3);
+      cursor: pointer;
+    }
+    .file-row__remove:hover { color: var(--danger); background: var(--danger-soft); }
+
+    /* ---------- company picker ---------- */
+    .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search { position: relative; flex: 1 1 220px; min-width: 0; }
+    .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
+    .search .input { height: 34px; padding-left: 32px; font-size: 13px; }
+    .toolbar__actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+    .link-btn {
+      border: 0;
+      background: none;
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+    .link-btn:hover { background: var(--surface-2); color: var(--ink); }
+    .link-btn--accent { color: var(--accent); }
+    .toolbar__sep { width: 1px; height: 14px; background: var(--line-2); }
+
+    .company-list {
+      margin-top: 10px;
+      max-height: 288px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .company-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-top: 1px solid var(--line);
+      cursor: pointer;
+      user-select: none;
+    }
+    .company-row:first-child { border-top: 0; }
+    .company-row:hover { background: var(--surface-2); }
+    .company-row:has(input:checked) { background: #f0f7f3; }
+    .company-row:hover:has(input:checked) { background: #e7f1ec; }
+    .company-row input { width: 15px; height: 15px; flex: none; accent-color: var(--accent); cursor: pointer; }
+    .company-row__name {
+      font-size: 13px;
+      font-weight: 500;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .company-row__email {
+      margin-left: auto;
+      padding-left: 12px;
+      max-width: 56%;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #60645e;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list-empty { padding: 24px 12px; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+
+    /* ---------- company upload ---------- */
+    .upload-panel {
+      margin-bottom: 14px;
+      padding: 12px;
+      border: 1px dashed var(--line-2);
+      border-radius: 8px;
+      background: var(--surface-2);
+    }
+    .upload-panel__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .upload-panel__title { font-size: 13px; font-weight: 600; }
+    .upload-panel__hint { margin-top: 2px; font-size: 12px; color: var(--ink-3); max-width: 58ch; }
+    .upload-panel__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .upload-mode { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+    .upload-mode label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+    .upload-mode input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+    .upload-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--success-line);
+      border-radius: 6px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .upload-banner svg { flex: none; margin-top: 1px; }
+    .upload-banner--error {
+      border-color: var(--danger-line);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .upload-banner__sep { color: var(--ink-3); padding: 0 2px; }
+    .company-row__badge {
+      flex: none;
+      padding: 1px 5px;
+      border: 1px solid var(--accent-line);
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.35;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+
+    /* ---------- disclosure ---------- */
+    .disclosure {
+      margin-top: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .disclosure__trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 0;
+      background: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      text-align: left;
+      cursor: pointer;
+    }
+    .disclosure__trigger:hover { background: var(--surface); color: var(--ink); }
+    .disclosure__trigger .chev { flex: none; color: var(--ink-3); transition: transform .18s ease; }
+    .disclosure__trigger[aria-expanded="true"] .chev { transform: rotate(180deg); }
+    .disclosure__body {
+      padding: 12px 14px 14px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .steps-list { margin: 0; padding-left: 18px; display: grid; gap: 7px; line-height: 1.55; }
+    .steps-list strong { font-weight: 600; color: var(--ink); }
+    .code {
+      padding: 1px 4px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: var(--surface-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .disclosure__note { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
+
+    /* ---------- rail ---------- */
+    .rail { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 76px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .card__label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .tag {
+      max-width: 62%;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .preview__inner { padding: 14px 16px 16px; }
+    .meta { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .meta__row { display: flex; gap: 10px; align-items: baseline; min-width: 0; font-size: 12.5px; }
+    .meta__key { width: 62px; flex: none; font-size: 12px; color: var(--ink-3); }
+    .meta__val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+    .meta__val--strong { font-weight: 600; white-space: normal; line-height: 1.4; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chip svg { flex: none; }
+    .chip--file { color: var(--success); background: var(--success-soft); border-color: var(--success-line); }
+
+    .email-body {
+      margin-top: 12px;
+      min-height: 196px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.7;
+      color: #343833;
+      white-space: pre-wrap;
+    }
+    .preview__foot { padding: 0 16px 14px; font-size: 12px; color: var(--ink-3); }
+
+    .send { padding: 16px; }
+    .send__title { font-size: 14px; font-weight: 600; }
+    .send__estimate { margin: 2px 0 14px; font-size: 12px; color: var(--ink-3); }
+    .send .btn + .btn { margin-top: 8px; }
+    .send__note {
+      display: flex;
+      gap: 7px;
+      margin: 12px 0 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ink-3);
+    }
+    .send__note svg { flex: none; margin-top: 1px; color: var(--accent); }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      background: transparent;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s, color .15s;
+    }
+    .btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .btn--primary { background: var(--ink); color: #fff; }
+    .btn--primary:hover:not([disabled]) { background: #2d312d; }
+    .btn--secondary { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
+    .btn--secondary:hover:not([disabled]) { background: var(--surface-2); border-color: #c3bfb3; }
+    .btn--danger { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+    .btn--danger:hover:not([disabled]) { background: #f7e2df; }
+    .btn--block { width: 100%; }
+    .btn--lg { height: 40px; font-size: 13.5px; }
+    .btn--sm { height: 30px; padding: 0 12px; font-size: 12px; }
+
+    .spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- progress modal ---------- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(23, 26, 24, .58);
+    }
+    .modal__panel {
+      width: 100%;
+      max-width: 560px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: 0 28px 70px -28px rgba(20, 23, 21, .5);
+    }
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal__title { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+    .modal__sub { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+
+    .pill {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border: 1px solid;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .pill--active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+    .pill--success { color: var(--success); background: var(--success-soft); border-color: var(--success-line); }
+    .pill--warn { color: #8a5a12; background: #fbf2e2; border-color: #ecdcbd; }
+    .pill--danger { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
+
+    .progress__labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .progress {
+      margin-top: 8px;
+      height: 8px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .progress__bar {
+      width: 0;
+      height: 100%;
+      border-radius: 99px;
+      background: var(--accent);
+      transition: width .3s ease;
+    }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .stat { padding: 10px 12px; }
+    .stat + .stat { border-left: 1px solid var(--line); }
+    .stat__label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .stat__value { margin-top: 2px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stat--ok .stat__value { color: var(--success); }
+    .stat--fail .stat__value { color: var(--danger); }
+    .stat--rest .stat__value { color: var(--ink); }
+
+    .log-label { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+    .log {
+      height: 176px;
+      margin-top: 6px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      border: 1px solid #262b26;
+      border-radius: 6px;
+      background: #171a18;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.7;
+      color: #b9c0b8;
+    }
+    .log__line--ok { color: #92d6af; }
+    .log__line--fail { color: #f0a69d; }
+    .log__line--info { color: #a4aba2; }
+    .modal__foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+    /* ---------- demo banner ---------- */
+    .demo-banner { margin: 0 0 14px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: 8px; }
+    .demo-banner__icon { flex: none; display: inline-flex; color: var(--accent); }
+    .demo-banner__title { font-size: 13px; font-weight: 600; color: var(--accent); }
+    .demo-banner__text { font-size: 12.5px; color: var(--ink-2); }
+    .demo-banner__close { margin-left: auto; }
+
+    /* ---------- outbox drawer ---------- */
+    dialog.outbox { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: min(460px, 100vw); height: 100dvh; margin: auto; padding: 0; border: none; background: var(--surface); border-left: 1px solid var(--line); border-radius: 0; }
+    dialog.outbox::backdrop { background: rgba(23, 26, 24, .58); }
+    .outbox__head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .outbox__title { font-size: 14px; font-weight: 600; }
+    .outbox__sub { font-size: 12px; color: var(--ink-3); }
+    .outbox__close { margin-left: auto; }
+    .outbox__list { padding: 12px 16px; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
+    .outbox-empty { padding: 40px 16px; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+    .outbox-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+    .outbox-item__row { display: flex; align-items: center; gap: 8px; }
+    .outbox-item__subject { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .outbox-item__meta { margin-top: 4px; font-size: 12px; color: var(--ink-3); }
+    .outbox-item__body { margin-top: 8px; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); white-space: pre-wrap; }
+    .outbox-item summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent); }
+
+    /* ---------- opt-out dialog ---------- */
+    .opt-out__error { margin-top: 12px; font-size: 12.5px; color: var(--danger); }
+    .opt-out .confirm__body { margin-bottom: 12px; }
+
+    /* ---------- confirm dialog ---------- */
+    .confirm {
+      width: calc(100% - 32px);
+      max-width: 440px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .confirm::backdrop { background: rgba(23, 26, 24, .58); }
+    .confirm__panel {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: 0 28px 70px -28px rgba(20, 23, 21, .5);
+    }
+    .confirm__title { font-size: 15px; font-weight: 600; }
+    .confirm__body { margin-top: 6px; font-size: 13px; line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
+    .confirm__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+    /* ---------- toast ---------- */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 80;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      max-width: 372px;
+      padding: 12px 14px;
+      border: 1px solid var(--line-2);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.is-visible { opacity: 1; transform: none; }
+    .toast__icon { flex: none; margin-top: 1px; }
+    .toast--success .toast__icon { color: var(--success); }
+    .toast--error .toast__icon { color: var(--danger); }
+    .toast--info .toast__icon { color: var(--accent); }
+    .toast__body { min-width: 0; }
+    @media (max-width: 480px) {
+      .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
+    }
+
+    /* ---------- footer ---------- */
+    .site-footer { margin-top: auto; padding: 20px 0; border-top: 1px solid var(--line); background: var(--surface); }
+    .site-footer__inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 24px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .site-footer a { color: var(--ink-2); }
+    .site-footer a:hover { color: var(--accent); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+    /* ---------- AI CV assistant ---------- */
+    .ai-panel { display: grid; gap: 14px; }
+    .ai-tag-editor {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+    .ai-tag-editor__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ai-tag-editor__label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .ai-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ai-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 4px 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      max-width: 100%;
+    }
+    .ai-tag span { outline: none; min-width: 24px; }
+    .ai-tag span:focus { background: #fff8d6; }
+    .ai-tag button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+    .ai-tag button:hover { background: #f1dfd9; color: #8a2f1f; }
+    .ai-add-row { display: flex; gap: 6px; }
+    .ai-add-row .input { height: 32px; font-size: 12.5px; }
+    .ai-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .ai-controls .field { margin: 0; flex: 1; min-width: 190px; }
+    .ai-status { font-size: 12.5px; color: var(--ink-3); }
+    .ai-status:empty { display: none; }
+    .ai-editor {
+      display: grid;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .ai-matched { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ai-matched__label { font-size: 12px; color: var(--ink-3); }
+    .ai-editor .textarea { min-height: 200px; font-family: var(--mono); font-size: 12.5px; }
+    .ai-approved {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #1d6b46;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="shell site-header__inner">
+      <a class="brand" href="/" aria-label="ReachTech home">
+        <span class="brand__mark">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="1.5"></rect>
+            <path d="m3.5 7 8.5 6 8.5-6"></path>
+          </svg>
+        </span>
+        <span class="brand__name">ReachTech</span>
+        <span class="brand__divider" aria-hidden="true"></span>
+        <span class="brand__context">Jordan tech directory</span>
+      </a>
+
+      <div class="header-meta">
+        <span class="header-meta__item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4.5" y="10.5" width="15" height="9.5" rx="1.5"></rect>
+            <path d="M8.25 10.5V7.75a3.75 3.75 0 0 1 7.5 0v2.75"></path>
+          </svg>
+          Nothing stored
+        </span>
+        <span class="header-meta__item header-meta__item--count" id="companyCountMeta">61 companies</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <h1>Put your CV in front of 61 Jordanian tech companies.</h1>
+      <p>
+        Write your inquiry once, review exactly what each company will receive, and send it from
+        your own Gmail. No account, no database — credentials stay in memory only while the batch runs.
+      </p>
+      <ul class="facts">
+        <li>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 4.5 4.5 10.5-10.5"></path></svg>
+          Curated, verified directory
+        </li>
+        <li>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 1.8"></path></svg>
+          About 3.5 seconds between sends
+        </li>
+        <li>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 4.5 6.5v5c0 4.5 3.2 7.6 7.5 9 4.3-1.4 7.5-4.5 7.5-9v-5L12 3.5Z"></path><path d="m9 12 2.2 2.2L15.5 10"></path></svg>
+          Passwords never persisted
+        </li>
+      </ul>
+
+      <button id="btnDemoMode" class="btn btn--secondary" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-5 5 5 5H5l5-5Z"></path><path d="M8 8V6a4 4 0 0 1 8 0v2"></path></svg>
+        Try demo mode — No Gmail needed
+      </button>
+    </section>
+
+    <div id="demoBanner" class="demo-banner hidden">
+      <span class="demo-banner__icon">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-5 5 5 5H5l5-5Z"></path><path d="M8 8V6a4 4 0 0 1 8 0v2"></path></svg>
+      </span>
+      <div>
+        <p class="demo-banner__title">Demo mode</p>
+        <p class="demo-banner__text">Simulated delivery — no Gmail credentials are used and nothing leaves this machine.</p>
+      </div>
+      <button id="btnExitDemo" class="btn btn--secondary btn--sm demo-banner__close" type="button">Exit demo</button>
+    </div>
+
+    <div class="workspace">
+
+      <!-- ============ Left: compose sheet ============ -->
+      <div class="sheet">
+
+        <!-- 01 Profile -->
+        <section class="sheet__section" aria-labelledby="profileHeading">
+          <div class="step">
+            <span class="step__index" aria-hidden="true">01</span>
+            <div>
+              <h2 class="step__title" id="profileHeading">Your details</h2>
+              <p class="step__hint">These lines are written into the email body. Fields marked <span class="req">*</span> are required.</p>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="inputName">
+                <span class="label__text">Full name <span class="req" aria-hidden="true">*</span></span>
+              </label>
+              <input id="inputName" class="input" type="text" placeholder="Ahmad Al-Khatib" autocomplete="name" required>
+            </div>
+
+            <div class="field">
+              <label class="label" for="selectTemplate">
+                <span class="label__text">Inquiry type <span class="req" aria-hidden="true">*</span></span>
+              </label>
+              <select id="selectTemplate" class="select">
+                <option value="internship" selected>Internship opportunity</option>
+                <option value="entry_level">Entry-level / fresh graduate</option>
+                <option value="general">General software opportunity</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="label" for="inputRole">
+                <span class="label__text">Target focus / skills <span class="req" aria-hidden="true">*</span></span>
+              </label>
+              <input id="inputRole" class="input" type="text" placeholder="Frontend web development, Flutter" required>
+            </div>
+
+            <div class="field">
+              <label class="label" for="inputAcademic">
+                <span class="label__text">Academic background <span class="opt">Optional</span></span>
+              </label>
+              <input id="inputAcademic" class="input" type="text" placeholder="4th year CS, University of Jordan">
+            </div>
+
+            <div class="field">
+              <label class="label" for="inputPhone">
+                <span class="label__text">Phone number <span class="opt">Optional</span></span>
+              </label>
+              <input id="inputPhone" class="input" type="tel" placeholder="079 000 0000" autocomplete="tel">
+            </div>
+
+            <div class="field">
+              <label class="label" for="inputPortfolio">
+                <span class="label__text">Portfolio or LinkedIn <span class="opt">Optional</span></span>
+              </label>
+              <input id="inputPortfolio" class="input" type="url" placeholder="https://github.com/username" autocomplete="url">
+            </div>
+
+            <div class="field field--full">
+              <label class="label" for="inputCustomNote">
+                <span class="label__text">Personal note <span class="opt">Added to the email body</span></span>
+                <span class="opt tnum" id="noteCharCount">0 / 250</span>
+              </label>
+              <textarea id="inputCustomNote" class="textarea" maxlength="250" rows="2" placeholder="One concrete achievement, project, or reason you are writing to this company."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 CV -->
+        <section class="sheet__section" aria-labelledby="cvHeading">
+          <div class="step">
+            <span class="step__index" aria-hidden="true">02</span>
+            <div>
+              <h2 class="step__title" id="cvHeading">CV attachment</h2>
+              <p class="step__hint">One PDF, unchanged, attached to every message. Maximum 5 MB.</p>
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload your CV as a PDF">
+            <input type="file" id="cvFileInput" accept="application/pdf" class="hidden">
+            <div id="dropzonePrompt">
+              <div class="dropzone__icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 15.5V4.5"></path>
+                  <path d="m7.5 9 4.5-4.5L16.5 9"></path>
+                  <path d="M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5"></path>
+                </svg>
+              </div>
+              <p class="dropzone__title">Drop your CV here, or <span class="dropzone__browse">browse files</span></p>
+              <p class="dropzone__meta">PDF only · up to 5 MB</p>
+            </div>
+
+            <div id="fileSelectedBadge" class="file-row hidden">
+              <div class="file-row__main">
+                <span class="file-row__icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"></path>
+                    <path d="M14 3.5V8h4.5"></path>
+                  </svg>
+                </span>
+                <span class="file-row__text">
+                  <span class="file-row__name" id="fileNameDisplay">resume.pdf</span>
+                  <span class="file-row__meta" id="fileSizeDisplay">1.20 MB</span>
+                </span>
+              </div>
+              <button id="btnRemoveFile" class="file-row__remove" type="button">Remove</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02b AI-assisted draft -->
+        <section class="sheet__section" aria-labelledby="aiHeading" id="aiPanel" hidden>
+          <div class="step">
+            <span class="step__index" aria-hidden="true">AI</span>
+            <div>
+              <h2 class="step__title" id="aiHeading">AI-assisted draft</h2>
+              <p class="step__hint">We read your CV once, then ground each draft in your real skills. Edit anything before approving it.</p>
+            </div>
+          </div>
+
+          <div class="ai-panel">
+            <div class="ai-tag-editor">
+              <div class="ai-tag-editor__head">
+                <span class="ai-tag-editor__label">Skills from your CV</span>
+                <span class="opt">Click a tag to edit</span>
+              </div>
+              <div id="skillTags" class="ai-tags"></div>
+              <div class="ai-add-row">
+                <input id="newSkillInput" class="input" type="text" placeholder="Add a skill" aria-label="Add a skill">
+                <button id="btnAddSkill" class="btn btn--secondary btn--sm" type="button">Add</button>
+              </div>
+            </div>
+
+            <div class="ai-tag-editor">
+              <div class="ai-tag-editor__head">
+                <span class="ai-tag-editor__label">Projects from your CV</span>
+                <span class="opt">Click a tag to edit</span>
+              </div>
+              <div id="projectTags" class="ai-tags"></div>
+              <div class="ai-add-row">
+                <input id="newProjectInput" class="input" type="text" placeholder="Add a project" aria-label="Add a project">
+                <button id="btnAddProject" class="btn btn--secondary btn--sm" type="button">Add</button>
+              </div>
+            </div>
+
+            <div class="ai-controls">
+              <div class="field">
+                <label class="label" for="aiDraftCompany">
+                  <span class="label__text">Draft for</span>
+                </label>
+                <select id="aiDraftCompany" class="select"></select>
+              </div>
+              <button id="btnGenerateDraft" class="btn btn--primary" type="button">
+                <span class="spark" aria-hidden="true">✦</span>
+                Generate AI Draft
+              </button>
+            </div>
+
+            <p id="aiStatus" class="ai-status" aria-live="polite"></p>
+
+            <div id="aiDraftEditor" class="ai-editor hidden">
+              <div class="field">
+                <label class="label" for="aiDraftSubject">
+                  <span class="label__text">Subject</span>
+                </label>
+                <input id="aiDraftSubject" class="input" type="text" maxlength="150">
+              </div>
+              <div class="field">
+                <label class="label" for="aiDraftBody">
+                  <span class="label__text">Email body</span>
+                  <span class="opt tnum" id="aiWordCount">0 words</span>
+                </label>
+                <textarea id="aiDraftBody" class="textarea" rows="9"></textarea>
+              </div>
+              <div class="ai-matched">
+                <span class="ai-matched__label">Grounded in:</span>
+                <span id="aiMatchedSkills" class="ai-tags"></span>
+              </div>
+              <div class="ai-controls">
+                <button id="btnApproveDraft" class="btn btn--primary" type="button">Approve draft for this company</button>
+                <span id="aiApprovedBadge" class="ai-approved hidden">✓ Approved</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03 Companies -->
+        <section class="sheet__section" aria-labelledby="companiesHeading">
+          <div class="step__row">
+            <div class="step">
+              <span class="step__index" aria-hidden="true">03</span>
+              <div>
+                <h2 class="step__title" id="companiesHeading">Recipients</h2>
+                <p class="step__hint">Everything is selected by default. Uncheck any company you would rather not contact.</p>
+              </div>
+            </div>
+            <span class="count" id="selectedCountBadge">0 of 61 selected</span>
+          </div>
+
+          <div class="upload-panel">
+            <div class="upload-panel__head">
+              <div>
+                <p class="upload-panel__title">Upload Your Companies (.xlsx / .csv)</p>
+                <p class="upload-panel__hint">Add your own list to this browser session. Uploaded contacts stay in memory and are never added to the shared directory.</p>
+              </div>
+              <div class="upload-panel__actions">
+                <button id="btnUploadCompanies" class="btn btn--secondary btn--sm" type="button">Choose file</button>
+                <input id="companyUploadInput" class="hidden" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                <button id="btnResetCompanies" class="link-btn hidden" type="button">Reset to default list</button>
+              </div>
+            </div>
+            <div class="upload-mode" role="radiogroup" aria-label="How to apply uploaded companies">
+              <label><input type="radio" name="companyUploadMode" value="merge" checked> Keep existing &amp; merge</label>
+              <label><input type="radio" name="companyUploadMode" value="replace"> Replace current list</label>
+            </div>
+            <div id="uploadBanner" class="upload-banner hidden" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5"></circle>
+                <path d="m16 16 4 4"></path>
+              </svg>
+              <input id="searchCompanyInput" class="input" type="text" placeholder="Search by company or email" aria-label="Search companies">
+            </div>
+            <div class="toolbar__actions">
+              <button id="btnSelectAll" class="link-btn link-btn--accent" type="button">Select all</button>
+              <span class="toolbar__sep" aria-hidden="true"></span>
+              <button id="btnDeselectAll" class="link-btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div id="companyListContainer" class="company-list">
+            <div class="list-empty">Loading directory…</div>
+          </div>
+        </section>
+
+        <!-- 04 Sender -->
+        <section class="sheet__section" aria-labelledby="senderHeading">
+          <div class="step">
+            <span class="step__index" aria-hidden="true">04</span>
+            <div>
+              <h2 class="step__title" id="senderHeading">Sending account</h2>
+              <p class="step__hint">Mail goes out through Gmail’s SMTP. Your App Password is used for this batch and discarded afterwards.</p>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="inputSenderEmail">
+                <span class="label__text">Your Gmail address <span class="req" aria-hidden="true">*</span></span>
+              </label>
+              <input id="inputSenderEmail" class="input" type="email" placeholder="you@gmail.com" autocomplete="email" required>
+            </div>
+
+            <div class="field">
+              <label class="label" for="inputAppPassword">
+                <span class="label__text">Gmail App Password <span class="req" aria-hidden="true">*</span></span>
+                <span class="opt">16 characters</span>
+              </label>
+              <div class="input-wrap">
+                <input id="inputAppPassword" class="input input--mono" type="password" placeholder="xxxx xxxx xxxx xxxx" autocomplete="off" spellcheck="false" required>
+                <button id="btnTogglePassword" class="input-affordance" type="button" aria-label="Show App Password" aria-pressed="false">
+                  <svg id="eyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2.5 12S6 5.75 12 5.75 21.5 12 21.5 12 18 18.25 12 18.25 2.5 12 2.5 12Z"></path>
+                    <circle cx="12" cy="12" r="2.75"></circle>
+                  </svg>
+                  <svg id="eyeOffIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 4.5 20 20"></path>
+                    <path d="M9.9 6.1A9.9 9.9 0 0 1 12 5.75c6 0 9.5 6.25 9.5 6.25a17.6 17.6 0 0 1-3 3.75"></path>
+                    <path d="M6.25 7.6A17.2 17.2 0 0 0 2.5 12S6 18.25 12 18.25a9.6 9.6 0 0 0 4.1-.9"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="disclosure">
+            <button id="btnToggleAppPasswordHelp" class="disclosure__trigger" type="button" aria-expanded="false" aria-controls="helpBody">
+              <span>Where do I find my Gmail App Password?</span>
+              <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </button>
+            <div id="helpBody" class="disclosure__body hidden">
+              <ol class="steps-list">
+                <li>Turn on <strong>2-Step Verification</strong> for your Google Account.</li>
+                <li>Open Google’s App Passwords page: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">myaccount.google.com/apppasswords</a></li>
+                <li>Name the app device <code class="code">ReachTech</code> and select <strong>Create</strong>.</li>
+                <li>Google shows a 16-character password, for example <code class="code">abcd efgh ijkl mnop</code>. Paste it above.</li>
+              </ol>
+              <p class="disclosure__note">An App Password lets this tool send through Gmail without your main account password, and you can revoke it at any time.</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ============ Right: preview & send ============ -->
+      <aside class="rail">
+
+        <section class="card" aria-label="Email preview">
+          <div class="card__head">
+            <span class="card__label">Message preview</span>
+            <span id="previewCompanyBadge" class="tag">Northstar Labs</span>
+          </div>
+
+          <div class="preview__inner">
+            <div class="meta">
+              <div class="meta__row">
+                <span class="meta__key">From</span>
+                <span id="previewFrom" class="meta__val">you@gmail.com</span>
+              </div>
+              <div class="meta__row">
+                <span class="meta__key">To</span>
+                <span id="previewTo" class="meta__val">Northstar Labs &lt;hello@northstarlabs.example&gt;</span>
+              </div>
+              <div class="meta__row">
+                <span class="meta__key">Subject</span>
+                <span id="previewSubject" class="meta__val meta__val--strong">Internship Opportunity Inquiry…</span>
+              </div>
+              <div class="meta__row">
+                <span class="meta__key">Attach</span>
+                <span id="previewAttachment" class="chip">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20.5 11.5-8.4 8.4a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.85 1.85 0 0 1-2.6-2.6l8.2-8.2"></path></svg>
+                  No CV attached yet
+                </span>
+              </div>
+            </div>
+
+            <div class="email-body" id="previewBody">Loading preview…</div>
+          </div>
+          <p class="preview__foot">Company name and greeting are filled in per recipient.</p>
+        </section>
+
+        <section class="card send" aria-labelledby="sendHeading">
+          <h2 class="send__title" id="sendHeading">Ready to send</h2>
+          <p class="send__estimate" id="sendEstimate">Check your inbox before the batch goes out.</p>
+
+          <button id="btnStartCampaign" class="btn btn--primary btn--lg btn--block" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 3 10.5 13.5"></path>
+              <path d="M21 3l-6.6 18-3.9-7.5L3 9.6 21 3Z"></path>
+            </svg>
+            <span id="btnStartCampaignText">Send to 61 companies</span>
+          </button>
+
+          <button id="btnSendTest" class="btn btn--secondary btn--lg btn--block" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 13.5h3.5l1.5 2.5h6l1.5-2.5H20"></path>
+              <path d="M6.5 5h11l2.5 8.5v4a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-4L6.5 5Z"></path>
+            </svg>
+            Send a test to my inbox
+          </button>
+
+          <p class="send__note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4.5" y="10.5" width="15" height="9.5" rx="1.5"></rect>
+              <path d="M8.25 10.5V7.75a3.75 3.75 0 0 1 7.5 0v2.75"></path>
+            </svg>
+            Credentials are held in memory for the duration of the send and never written to disk.
+          </p>
+        </section>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- ============ Progress modal ============ -->
+  <div id="progressModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal__panel">
+
+      <div class="modal__head">
+        <div>
+          <h3 id="modalTitle" class="modal__title">Sending your application…</h3>
+          <p id="modalSubtitle" class="modal__sub">Delivering personalized emails with anti-spam spacing</p>
+        </div>
+        <span id="modalStatusPill" class="pill pill--active">Active</span>
+      </div>
+
+      <div>
+        <div class="progress__labels">
+          <span id="progressText">0 of 61 processed</span>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div id="progressBar" class="progress__bar"></div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat stat--ok">
+          <p class="stat__label">Delivered</p>
+          <p id="statSent" class="stat__value">0</p>
+        </div>
+        <div class="stat stat--fail">
+          <p class="stat__label">Failed</p>
+          <p id="statFailed" class="stat__value">0</p>
+        </div>
+        <div class="stat stat--rest">
+          <p class="stat__label">Remaining</p>
+          <p id="statRemaining" class="stat__value">61</p>
+        </div>
+      </div>
+
+      <div>
+        <p class="log-label">Transmission log</p>
+        <div id="modalLogBox" class="log" aria-live="polite">
+          <div class="log__line--info">// Waiting for the worker to start…</div>
+        </div>
+      </div>
+
+      <div class="modal__foot">
+        <button id="btnViewOutbox" class="btn btn--secondary btn--sm hidden" type="button">View simulated outbox</button>
+        <button id="btnCancelCampaign" class="btn btn--danger" type="button">Stop campaign</button>
+        <button id="btnCloseModal" class="btn btn--primary hidden" type="button">Close</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ Confirm dialog ============ -->
+  <dialog id="confirmDialog" class="confirm" aria-labelledby="confirmTitle">
+    <div class="confirm__panel">
+      <h3 class="confirm__title" id="confirmTitle">Confirm</h3>
+      <p class="confirm__body" id="confirmBody"></p>
+      <div class="confirm__actions">
+        <button id="confirmCancel" class="btn btn--secondary" type="button">Cancel</button>
+        <button id="confirmOk" class="btn btn--primary" type="button">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============ Outbox drawer ============ -->
+  <dialog id="outboxDrawer" class="outbox" aria-labelledby="outboxTitle">
+    <div class="outbox__head">
+      <span class="outbox__title" id="outboxTitle">Simulated outbox</span>
+      <span class="outbox__sub">No Gmail was used</span>
+      <button id="btnCloseOutbox" class="btn btn--secondary btn--sm outbox__close" type="button">Close</button>
+    </div>
+    <div id="outboxList" class="outbox__list" role="list"></div>
+    <div id="outboxEmpty" class="outbox-empty hidden">No simulated messages for this run yet.</div>
+  </dialog>
+
+  <!-- ============ Employer opt-out ============ -->
+  <dialog id="optOutDialog" class="confirm" aria-labelledby="optOutTitle">
+    <div class="confirm__panel">
+      <h3 class="confirm__title" id="optOutTitle">Unsubscribe a company</h3>
+      <p class="confirm__body" id="optOutBody">Tell ReachTech to stop sending to a company. They will be added to the suppression list and never contacted again.</p>
+      <form id="optOutForm">
+        <div class="field-grid">
+          <div class="field field--full">
+            <label class="label" for="optOutEmail">
+              <span class="label__text">Company email <span class="req" aria-hidden="true">*</span></span>
+            </label>
+            <input id="optOutEmail" class="input" type="email" placeholder="info@company.com" autocomplete="email" required>
+          </div>
+          <div class="field field--full">
+            <label class="label" for="optOutReason">
+              <span class="label__text">Reason <span class="opt">Optional</span></span>
+            </label>
+            <input id="optOutReason" class="input" type="text" id="optOutReason" maxlength="255" placeholder="e.g. no longer hiring interns">
+          </div>
+        </div>
+        <p class="opt-out__error" id="optOutError" role="alert" hidden></p>
+        <div class="confirm__actions">
+          <button type="button" id="optOutCancel" class="btn btn--secondary" form="optOutForm">Cancel</button>
+          <button type="submit" id="btnOptOutSubmit" class="btn btn--primary" form="optOutForm">Unsubscribe</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ============ Toast ============ -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span class="toast__icon" id="toastIcon" aria-hidden="true"></span>
+    <div class="toast__body" id="toastMessage"></div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="shell site-footer__inner">
+      <p>ReachTech is a free, independent tool for job seekers in Jordan. Not affiliated with any listed company.</p>
+      <p><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">Google App Passwords</a> · No accounts, no tracking, no stored data. <button id="btnOptOut" class="link-btn" type="button">Employer opt-out</button></p>
+    </div>
+  </footer>
+
+  <script>
+    /* ------------------------------------------------------------
+       State
+       ------------------------------------------------------------ */
+    let defaultCompanies = [];
+    let allCompanies = [];
+    let customCompanies = [];
+    let companyUploadMode = 'merge';
+    let selectedCompanyIds = new Set();
+    let currentJobId = null;
+    let eventSource = null;
+    let selectedFile = null;
+    let toastTimer = null;
+    let demoMode = false;
+    let demoSampleFile = null;
+    let parsedCV = null;
+    let cvHash = null;
+    let aiDrafts = {};
+    let currentDraftCompanyId = null;
+    let currentMatchedSkills = [];
+    let aiSessionId = sessionStorage.getItem('reachtech-ai-session');
+    if (!aiSessionId) {
+      aiSessionId = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'sess-' + Date.now();
+      sessionStorage.setItem('reachtech-ai-session', aiSessionId);
+    }
+
+    /* ------------------------------------------------------------
+       Elements
+       ------------------------------------------------------------ */
+    const inputName = document.getElementById('inputName');
+    const selectTemplate = document.getElementById('selectTemplate');
+    const inputRole = document.getElementById('inputRole');
+    const inputAcademic = document.getElementById('inputAcademic');
+    const inputPhone = document.getElementById('inputPhone');
+    const inputPortfolio = document.getElementById('inputPortfolio');
+    const inputCustomNote = document.getElementById('inputCustomNote');
+    const noteCharCount = document.getElementById('noteCharCount');
+
+    const dropzone = document.getElementById('dropzone');
+    const cvFileInput = document.getElementById('cvFileInput');
+    const dropzonePrompt = document.getElementById('dropzonePrompt');
+    const fileSelectedBadge = document.getElementById('fileSelectedBadge');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const fileSizeDisplay = document.getElementById('fileSizeDisplay');
+    const btnRemoveFile = document.getElementById('btnRemoveFile');
+
+    const aiPanel = document.getElementById('aiPanel');
+    const skillTags = document.getElementById('skillTags');
+    const projectTags = document.getElementById('projectTags');
+    const newSkillInput = document.getElementById('newSkillInput');
+    const btnAddSkill = document.getElementById('btnAddSkill');
+    const newProjectInput = document.getElementById('newProjectInput');
+    const btnAddProject = document.getElementById('btnAddProject');
+    const aiDraftCompany = document.getElementById('aiDraftCompany');
+    const btnGenerateDraft = document.getElementById('btnGenerateDraft');
+    const aiStatus = document.getElementById('aiStatus');
+    const aiDraftEditor = document.getElementById('aiDraftEditor');
+    const aiDraftSubject = document.getElementById('aiDraftSubject');
+    const aiDraftBody = document.getElementById('aiDraftBody');
+    const aiWordCount = document.getElementById('aiWordCount');
+    const aiMatchedSkills = document.getElementById('aiMatchedSkills');
+    const btnApproveDraft = document.getElementById('btnApproveDraft');
+    const aiApprovedBadge = document.getElementById('aiApprovedBadge');
+
+    const searchCompanyInput = document.getElementById('searchCompanyInput');
+    const companyListContainer = document.getElementById('companyListContainer');
+    const selectedCountBadge = document.getElementById('selectedCountBadge');
+    const btnSelectAll = document.getElementById('btnSelectAll');
+    const btnDeselectAll = document.getElementById('btnDeselectAll');
+    const companyCountMeta = document.getElementById('companyCountMeta');
+    const btnUploadCompanies = document.getElementById('btnUploadCompanies');
+    const companyUploadInput = document.getElementById('companyUploadInput');
+    const btnResetCompanies = document.getElementById('btnResetCompanies');
+    const uploadBanner = document.getElementById('uploadBanner');
+    const uploadModeInputs = document.querySelectorAll('input[name="companyUploadMode"]');
+
+    const inputSenderEmail = document.getElementById('inputSenderEmail');
+    const inputAppPassword = document.getElementById('inputAppPassword');
+    const btnTogglePassword = document.getElementById('btnTogglePassword');
+    const eyeIcon = document.getElementById('eyeIcon');
+    const eyeOffIcon = document.getElementById('eyeOffIcon');
+    const btnToggleAppPasswordHelp = document.getElementById('btnToggleAppPasswordHelp');
+    const helpBody = document.getElementById('helpBody');
+
+    const previewCompanyBadge = document.getElementById('previewCompanyBadge');
+    const previewFrom = document.getElementById('previewFrom');
+    const previewTo = document.getElementById('previewTo');
+    const previewSubject = document.getElementById('previewSubject');
+    const previewAttachment = document.getElementById('previewAttachment');
+    const previewBody = document.getElementById('previewBody');
+
+    const btnSendTest = document.getElementById('btnSendTest');
+    const btnStartCampaign = document.getElementById('btnStartCampaign');
+    let btnStartCampaignText = document.getElementById('btnStartCampaignText');
+    const sendEstimate = document.getElementById('sendEstimate');
+
+    const progressModal = document.getElementById('progressModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalSubtitle = document.getElementById('modalSubtitle');
+    const modalStatusPill = document.getElementById('modalStatusPill');
+    const progressText = document.getElementById('progressText');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressBar = document.getElementById('progressBar');
+    const progressTrack = document.getElementById('progressTrack');
+    const statSent = document.getElementById('statSent');
+    const statFailed = document.getElementById('statFailed');
+    const statRemaining = document.getElementById('statRemaining');
+    const modalLogBox = document.getElementById('modalLogBox');
+    const btnCancelCampaign = document.getElementById('btnCancelCampaign');
+    const btnCloseModal = document.getElementById('btnCloseModal');
+
+    const btnDemoMode = document.getElementById('btnDemoMode');
+    const demoBanner = document.getElementById('demoBanner');
+    const btnExitDemo = document.getElementById('btnExitDemo');
+    const btnViewOutbox = document.getElementById('btnViewOutbox');
+    const outboxDrawer = document.getElementById('outboxDrawer');
+    const outboxList = document.getElementById('outboxList');
+    const outboxEmpty = document.getElementById('outboxEmpty');
+    const btnCloseOutbox = document.getElementById('btnCloseOutbox');
+    const optOutDialog = document.getElementById('optOutDialog');
+    const optOutForm = document.getElementById('optOutForm');
+    const optOutEmail = document.getElementById('optOutEmail');
+    const optOutReason = document.getElementById('optOutReason');
+    const optOutError = document.getElementById('optOutError');
+    const btnOptOutSubmit = document.getElementById('btnOptOutSubmit');
+    const optOutCancel = document.getElementById('optOutCancel');
+
+    const confirmDialog = document.getElementById('confirmDialog');
+    const confirmTitle = document.getElementById('confirmTitle');
+    const confirmBody = document.getElementById('confirmBody');
+    const confirmOk = document.getElementById('confirmOk');
+    const confirmCancel = document.getElementById('confirmCancel');
+
+    /* ------------------------------------------------------------
+       Small helpers
+       ------------------------------------------------------------ */
+    const ICONS = {
+      success: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.6 2.6L16 9.2"></path></svg>',
+      error: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.4h.01"></path></svg>',
+      info: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6h.01"></path></svg>',
+      paperclip: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m20.5 11.5-8.4 8.4a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.85 1.85 0 0 1-2.6-2.6l8.2-8.2"></path></svg>',
+      send: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5"></path><path d="M21 3l-6.6 18-3.9-7.5L3 9.6 21 3Z"></path></svg>',
+      test: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5h3.5l1.5 2.5h6l1.5-2.5H20"></path><path d="M6.5 5h11l2.5 8.5v4a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-4L6.5 5Z"></path></svg>'
+    };
+
+    function testButtonMarkup() {
+      return `${ICONS.test} Send a test to my inbox`;
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toastMessage');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMessage.textContent = message;
+      toastIcon.innerHTML = ICONS[type] || ICONS.info;
+      toast.className = 'toast toast--' + (type === 'success' ? 'success' : type === 'error' ? 'error' : 'info');
+      // force a frame so the transition runs on repeat toasts
+      void toast.offsetWidth;
+      toast.classList.add('is-visible');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 5000);
+    }
+
+    function askConfirm({ title, body, confirmLabel = 'Confirm', danger = false }) {
+      return new Promise((resolve) => {
+        confirmTitle.textContent = title;
+        confirmBody.textContent = body;
+        confirmOk.textContent = confirmLabel;
+        confirmOk.className = 'btn ' + (danger ? 'btn--danger' : 'btn--primary');
+
+        const finish = (value) => {
+          confirmOk.removeEventListener('click', onOk);
+          confirmCancel.removeEventListener('click', onCancel);
+          confirmDialog.removeEventListener('cancel', onCancel);
+          confirmDialog.close();
+          resolve(value);
+        };
+        const onOk = () => finish(true);
+        const onCancel = (e) => { if (e) e.preventDefault(); finish(false); };
+
+        confirmOk.addEventListener('click', onOk);
+        confirmCancel.addEventListener('click', onCancel);
+        confirmDialog.addEventListener('cancel', onCancel);
+        confirmDialog.showModal();
+      });
+    }
+
+    function estimatedMinutes(count) {
+      return Math.max(1, Math.round((count * 3.5) / 60));
+    }
+
+    const DEMO_PROFILE = {
+      template_id: "internship",
+      name: "Layla Haddad",
+      role: "Junior IT / Frontend Developer",
+      academic_background: "BSc Computer Science, University of Jordan",
+      phone: "",
+      portfolio_url: "",
+      custom_note: ""
+    };
+
+    async function loadSampleCv() {
+      try {
+        const res = await fetch('/api/sandbox/sample-cv');
+        if (!res.ok) throw new Error('Sample CV could not be loaded.');
+        const blob = await res.blob();
+        demoSampleFile = new File([blob], 'ReachTech_Sample_CV.pdf', { type: 'application/pdf' });
+        handleFileSelect(demoSampleFile);
+      } catch (err) {
+        showToast('The sample CV could not be loaded.', 'error');
+      }
+    }
+
+    function enterDemoMode() {
+      demoMode = true;
+      inputName.value = DEMO_PROFILE.name;
+      selectTemplate.value = DEMO_PROFILE.template_id;
+      inputRole.value = DEMO_PROFILE.role;
+      inputAcademic.value = DEMO_PROFILE.academic_background;
+      inputPhone.value = DEMO_PROFILE.phone;
+      inputPortfolio.value = DEMO_PROFILE.portfolio_url;
+      inputCustomNote.value = DEMO_PROFILE.custom_note;
+      // Demo runs on whatever list is active (including uploaded companies),
+      // but always keeps a small, non-empty selection.
+      if (selectedCompanyIds.size === 0) {
+        selectedCompanyIds = new Set(allCompanies.slice(0, 6).map(c => c.id));
+      } else {
+        selectedCompanyIds = new Set(Array.from(selectedCompanyIds).slice(0, 6));
+      }
+      renderCompanyList();
+      updateSelectedCount();
+      updateLivePreview();
+      btnSendTest.classList.add('hidden');
+      inputSenderEmail.disabled = true;
+      inputAppPassword.disabled = true;
+      demoBanner.classList.remove('hidden');
+      showToast('Demo mode on — simulated delivery, no Gmail needed.', 'info');
+      loadSampleCv();
+    }
+
+    function exitDemoMode() {
+      demoMode = false;
+      demoSampleFile = null;
+      inputName.value = '';
+      selectTemplate.value = 'internship';
+      inputRole.value = '';
+      inputAcademic.value = '';
+      inputPhone.value = '';
+      inputPortfolio.value = '';
+      inputCustomNote.value = '';
+      selectedCompanyIds = new Set(Array.from(allCompanies).map(c => c.id));
+      renderCompanyList();
+      updateSelectedCount();
+      updateLivePreview();
+      btnSendTest.classList.remove('hidden');
+      inputSenderEmail.disabled = false;
+      inputAppPassword.disabled = false;
+      demoBanner.classList.add('hidden');
+      showToast('Exited demo mode.', 'info');
+    }
+
+    /* ------------------------------------------------------------
+       Companies
+       ------------------------------------------------------------ */
+    function updateCompanyMeta() {
+      const customCount = allCompanies.filter(c => c.is_custom).length;
+      companyCountMeta.textContent =
+        `${allCompanies.length} companies${customCount ? ` · ${customCount} custom` : ''}`;
+    }
+
+    function updateUploadControls() {
+      const hasCustom = customCompanies.length > 0 || allCompanies.some(c => c.is_custom);
+      btnResetCompanies.classList.toggle('hidden', !hasCustom);
+    }
+
+    function companiesByEmail(list) {
+      const seen = new Set();
+      const out = [];
+      list.forEach(company => {
+        const key = String(company.email || '').toLowerCase();
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        out.push(company);
+      });
+      return out;
+    }
+
+    async function fetchCompanies() {
+      try {
+        const res = await fetch('/api/companies');
+        const data = await res.json();
+        allCompanies = companiesByEmail(data.companies || []);
+        defaultCompanies = allCompanies.slice();
+        customCompanies = [];
+        selectedCompanyIds = new Set(allCompanies.map(c => c.id));
+
+        updateCompanyMeta();
+        updateUploadControls();
+        renderCompanyList();
+        updateSelectedCount();
+        updateLivePreview();
+      } catch (err) {
+        companyListContainer.innerHTML =
+          '<div class="list-empty">Could not load the company directory. Refresh the page to try again.</div>';
+      }
+    }
+
+    function renderCompanyList(filter = '') {
+      const query = filter.toLowerCase().trim();
+      const filtered = allCompanies.filter(c =>
+        c.name.toLowerCase().includes(query) || c.email.toLowerCase().includes(query)
+      );
+
+      if (filtered.length === 0) {
+        companyListContainer.innerHTML =
+          `<div class="list-empty">No companies match “${filter.replace(/</g, '&lt;')}”.</div>`;
+        return;
+      }
+
+      companyListContainer.innerHTML = filtered.map(c => {
+        const isChecked = selectedCompanyIds.has(c.id);
+        const badge = c.is_custom ? '<span class="company-row__badge">Custom</span>' : '';
+        return `
+          <label class="company-row">
+            <input type="checkbox" data-id="${c.id}" ${isChecked ? 'checked' : ''}>
+            <span class="company-row__name">${escapeHtml(c.name)}</span>
+            ${badge}
+            <span class="company-row__email">${escapeHtml(c.email)}</span>
+          </label>
+        `;
+      }).join('');
+
+      companyListContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const cid = parseInt(e.target.dataset.id, 10);
+          if (e.target.checked) selectedCompanyIds.add(cid);
+          else selectedCompanyIds.delete(cid);
+          updateSelectedCount();
+          updateLivePreview();
+        });
+      });
+    }
+
+    function updateSelectedCount() {
+      populateDraftCompanySelect();
+      const count = selectedCompanyIds.size;
+      selectedCountBadge.textContent = `${count} of ${allCompanies.length} selected`;
+      if (demoMode) {
+        btnStartCampaignText.textContent =
+          count === 0 ? 'Select at least one company'
+          : `Run demo for ${count} compan${count === 1 ? 'y' : 'ies'}`;
+        btnStartCampaign.disabled = count === 0;
+        if (count === 0) {
+          sendEstimate.textContent = 'No recipients selected yet.';
+        } else {
+          const seconds = Math.max(1, Math.round(count * 0.5));
+          sendEstimate.textContent = `Demo run: about ${seconds}s of simulated delivery.`;
+        }
+        return;
+      }
+
+      btnStartCampaignText.textContent =
+        count === 0 ? 'Select at least one company'
+        : count === 1 ? 'Send to 1 company'
+        : `Send to ${count} companies`;
+
+      btnStartCampaign.disabled = count === 0;
+
+      if (count === 0) {
+        sendEstimate.textContent = 'No recipients selected yet.';
+      } else if (demoMode) {
+        const seconds = Math.max(1, Math.round(count * 0.5));
+        sendEstimate.textContent = `Demo run: about ${seconds}s of simulated delivery.`;
+      } else {
+        const mins = estimatedMinutes(count);
+        sendEstimate.textContent = `About ${mins} minute${mins === 1 ? '' : 's'} at 3.5s between sends.`;
+      }
+    }
+
+    /* ------------------------------------------------------------
+       Live preview
+       ------------------------------------------------------------ */
+    let previewDebounceTimer = null;
+
+    function updateLivePreview() {
+      clearTimeout(previewDebounceTimer);
+      previewDebounceTimer = setTimeout(async () => {
+        const sender = inputSenderEmail.value.trim() || 'you@gmail.com';
+        previewFrom.textContent = sender;
+
+        let targetCompany = allCompanies[0] || { name: 'Northstar Labs', email: 'hello@northstarlabs.example' };
+        if (selectedCompanyIds.size > 0) {
+          const firstSelectedId = Array.from(selectedCompanyIds)[0];
+          const found = allCompanies.find(c => c.id === firstSelectedId);
+          if (found) targetCompany = found;
+        }
+
+        previewCompanyBadge.textContent = targetCompany.name;
+        previewTo.textContent = `${targetCompany.name} <${targetCompany.email}>`;
+
+        if (selectedFile) {
+          previewAttachment.className = 'chip chip--file';
+          previewAttachment.innerHTML =
+            `${ICONS.paperclip} ${selectedFile.name} · ${(selectedFile.size / 1024).toFixed(0)} KB`;
+        } else {
+          previewAttachment.className = 'chip';
+          previewAttachment.innerHTML = `${ICONS.paperclip} No CV attached yet`;
+        }
+
+        const approvedDraft = aiDrafts[targetCompany.id];
+        if (approvedDraft) {
+          previewSubject.textContent = approvedDraft.subject;
+          previewBody.textContent = approvedDraft.body;
+          return;
+        }
+
+        try {
+          const res = await fetch('/api/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              template_id: selectTemplate.value,
+              name: inputName.value.trim() || 'Applicant Name',
+              role: inputRole.value.trim() || 'Software Development',
+              academic_background: inputAcademic.value.trim() || 'Computer Science student',
+              company_name: targetCompany.name,
+              phone: inputPhone.value.trim(),
+              portfolio_url: inputPortfolio.value.trim(),
+              custom_note: inputCustomNote.value.trim()
+            })
+          });
+          const data = await res.json();
+          previewSubject.textContent = data.subject;
+          previewBody.textContent = data.body;
+        } catch (err) {
+          // Keep the last good preview on a transient network failure.
+        }
+      }, 150);
+    }
+
+    [inputName, selectTemplate, inputRole, inputAcademic, inputPhone, inputPortfolio, inputSenderEmail]
+      .forEach(el => el.addEventListener('input', updateLivePreview));
+
+    inputCustomNote.addEventListener('input', () => {
+      noteCharCount.textContent = `${inputCustomNote.value.length} / 250`;
+      updateLivePreview();
+    });
+
+    searchCompanyInput.addEventListener('input', (e) => renderCompanyList(e.target.value));
+
+    btnSelectAll.addEventListener('click', () => {
+      allCompanies.forEach(c => selectedCompanyIds.add(c.id));
+      renderCompanyList(searchCompanyInput.value);
+      updateSelectedCount();
+      updateLivePreview();
+    });
+
+    btnDeselectAll.addEventListener('click', () => {
+      selectedCompanyIds.clear();
+      renderCompanyList(searchCompanyInput.value);
+      updateSelectedCount();
+      updateLivePreview();
+    });
+
+    /* ------------------------------------------------------------
+       Company uploads (session-only custom companies)
+       ------------------------------------------------------------ */
+    function hideUploadBanner() {
+      uploadBanner.classList.add('hidden');
+      uploadBanner.classList.remove('upload-banner--error');
+      uploadBanner.innerHTML = '';
+    }
+
+    function showUploadBanner(html, isError = false) {
+      uploadBanner.innerHTML =
+        `${isError ? ICONS.error : ICONS.success}<span>${html}</span>`;
+      uploadBanner.classList.toggle('upload-banner--error', isError);
+      uploadBanner.classList.remove('hidden');
+    }
+
+    function uploadSummary(stats, addedCount) {
+      const parts = [`${stats.valid ?? addedCount} extracted`];
+      if (stats.duplicates) {
+        parts.push(`${stats.duplicates} duplicate${stats.duplicates === 1 ? '' : 's'} skipped`);
+      }
+      if (stats.invalid) parts.push(`${stats.invalid} invalid skipped`);
+      if (stats.skipped_suppressed) {
+        parts.push(`${stats.skipped_suppressed} suppressed skipped`);
+      }
+      if (!addedCount) parts.push('nothing new to add');
+      return parts
+        .map(part => escapeHtml(String(part)))
+        .join(' <span class="upload-banner__sep">·</span> ');
+    }
+
+    function applyUploadedCompanies(rawUploaded, stats, filename) {
+      const replaceMode = companyUploadMode === 'replace';
+      const incoming = companiesByEmail(rawUploaded).map(c => ({ ...c, is_custom: true }));
+
+      if (replaceMode) {
+        // Custom drafts/selection refer to ids that are about to disappear.
+        Object.keys(aiDrafts).forEach(id => {
+          if (Number(id) < 0) delete aiDrafts[id];
+        });
+        currentDraftCompanyId = null;
+      }
+
+      const base = replaceMode ? [] : allCompanies.slice();
+      const existingEmails = new Set(base.map(c => String(c.email).toLowerCase()));
+      const fresh = incoming.filter(c => !existingEmails.has(String(c.email).toLowerCase()));
+
+      // Re-key uploaded companies so ids stay unique across multiple uploads.
+      const usedIds = new Set(base.map(c => c.id));
+      let nextId = -1;
+      const assigned = fresh.map(company => {
+        while (usedIds.has(nextId)) nextId -= 1;
+        usedIds.add(nextId);
+        return { ...company, id: nextId };
+      });
+
+      allCompanies = base.concat(assigned);
+      customCompanies = companiesByEmail(
+        (replaceMode ? [] : customCompanies).concat(assigned)
+      );
+
+      if (replaceMode) {
+        selectedCompanyIds = new Set(assigned.map(c => c.id));
+      } else {
+        assigned.forEach(c => selectedCompanyIds.add(c.id));
+      }
+      const validIds = new Set(allCompanies.map(c => c.id));
+      selectedCompanyIds = new Set(
+        Array.from(selectedCompanyIds).filter(id => validIds.has(id))
+      );
+
+      updateCompanyMeta();
+      updateUploadControls();
+      renderCompanyList(searchCompanyInput.value);
+      updateSelectedCount();
+      updateLivePreview();
+
+      showUploadBanner(
+        `<strong>${escapeHtml(filename)}</strong> — ${uploadSummary(stats, assigned.length)}`
+      );
+      showToast(
+        assigned.length
+          ? `Added ${assigned.length} custom compan${assigned.length === 1 ? 'y' : 'ies'}.`
+          : 'No new companies were added.',
+        assigned.length ? 'success' : 'info'
+      );
+    }
+
+    async function uploadCompaniesFile(file) {
+      hideUploadBanner();
+      btnUploadCompanies.disabled = true;
+      btnUploadCompanies.innerHTML = '<span class="spinner" aria-hidden="true"></span> Reading…';
+
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/companies/upload', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'The file could not be imported.');
+        applyUploadedCompanies(data.companies || [], data.stats || {}, file.name);
+      } catch (err) {
+        showUploadBanner(escapeHtml(err.message), true);
+        showToast(err.message, 'error');
+      } finally {
+        btnUploadCompanies.disabled = false;
+        btnUploadCompanies.textContent = 'Choose file';
+      }
+    }
+
+    async function resetCompaniesToDefault() {
+      btnResetCompanies.disabled = true;
+      try {
+        const res = await fetch('/api/companies');
+        const data = await res.json();
+        if (!res.ok) throw new Error('Could not reload the default directory.');
+        allCompanies = companiesByEmail(data.companies || []);
+        defaultCompanies = allCompanies.slice();
+      } catch (err) {
+        allCompanies = defaultCompanies.slice();
+      }
+
+      customCompanies = [];
+      Object.keys(aiDrafts).forEach(id => {
+        if (Number(id) < 0) delete aiDrafts[id];
+      });
+      currentDraftCompanyId = null;
+      selectedCompanyIds = new Set(allCompanies.map(c => c.id));
+
+      hideUploadBanner();
+      updateCompanyMeta();
+      updateUploadControls();
+      renderCompanyList(searchCompanyInput.value);
+      updateSelectedCount();
+      updateLivePreview();
+      showToast('Restored the default company list.', 'info');
+      btnResetCompanies.disabled = false;
+    }
+
+    uploadModeInputs.forEach(input => {
+      input.addEventListener('change', () => {
+        if (input.checked) companyUploadMode = input.value;
+      });
+    });
+
+    btnUploadCompanies.addEventListener('click', () => companyUploadInput.click());
+    btnResetCompanies.addEventListener('click', resetCompaniesToDefault);
+    companyUploadInput.addEventListener('change', () => {
+      const file = companyUploadInput.files && companyUploadInput.files[0];
+      companyUploadInput.value = '';
+      if (file) uploadCompaniesFile(file);
+    });
+
+    /* ------------------------------------------------------------
+       CV dropzone
+       ------------------------------------------------------------ */
+    dropzone.addEventListener('click', (e) => {
+      // Clicks on the hidden input bubble back up to the dropzone; ignore them
+      // so the file picker is not opened twice.
+      if (e.target === cvFileInput) return;
+      cvFileInput.click();
+    });
+
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.target !== dropzone) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        cvFileInput.click();
+      }
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('is-dragging');
+    });
+
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragging'));
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragging');
+      if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
+    });
+
+    cvFileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) handleFileSelect(e.target.files[0]);
+    });
+
+    function handleFileSelect(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+        showToast('That file is not a PDF. Choose a .pdf document.', 'error');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('That PDF is over the 5 MB limit.', 'error');
+        return;
+      }
+      selectedFile = file;
+      fileNameDisplay.textContent = file.name;
+      fileSizeDisplay.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+      dropzonePrompt.classList.add('hidden');
+      fileSelectedBadge.classList.remove('hidden');
+      updateLivePreview();
+      parseCvFile(file);
+    }
+
+    btnRemoveFile.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectedFile = null;
+      cvFileInput.value = '';
+      dropzonePrompt.classList.remove('hidden');
+      fileSelectedBadge.classList.add('hidden');
+      resetAiState();
+      updateLivePreview();
+    });
+
+    /* ------------------------------------------------------------
+       AI CV assistant
+       ------------------------------------------------------------ */
+    const generateDraftMarkup = btnGenerateDraft.innerHTML;
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function resetAiState() {
+      parsedCV = null;
+      cvHash = null;
+      aiDrafts = {};
+      currentDraftCompanyId = null;
+      currentMatchedSkills = [];
+      aiPanel.hidden = true;
+      aiDraftEditor.classList.add('hidden');
+      aiApprovedBadge.classList.add('hidden');
+      aiStatus.textContent = '';
+      skillTags.innerHTML = '';
+      projectTags.innerHTML = '';
+    }
+
+    async function parseCvFile(file) {
+      aiPanel.hidden = false;
+      aiStatus.textContent = 'Reading your CV and extracting skills…';
+      aiDraftEditor.classList.add('hidden');
+
+      const fd = new FormData();
+      fd.append('cv_file', file);
+
+      try {
+        const res = await fetch('/api/cv/parse', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'This CV could not be read.');
+
+        parsedCV = data.parsed;
+        cvHash = data.cv_hash;
+        aiDrafts = {};
+        currentMatchedSkills = [];
+        renderCvTags();
+        populateDraftCompanySelect();
+
+        if (!inputName.value.trim() && parsedCV.full_name) {
+          inputName.value = parsedCV.full_name;
+        }
+        if (!inputRole.value.trim()) {
+          const roles = (parsedCV.target_roles || []).slice(0, 1);
+          const skills = (parsedCV.skills || []).slice(0, 2);
+          inputRole.value = roles.concat(skills).join(', ');
+        }
+        if (!inputPortfolio.value.trim() && (parsedCV.links || []).length) {
+          inputPortfolio.value = parsedCV.links[0];
+        }
+
+        aiStatus.textContent = data.cached
+          ? 'Parsed CV loaded from cache — no second AI call was made.'
+          : 'CV parsed. Edit any tag that needs correcting.';
+        updateLivePreview();
+      } catch (err) {
+        resetAiState();
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderCvTags() {
+      if (!parsedCV) return;
+      renderEditableTags(skillTags, parsedCV.skills, 'skills');
+      renderEditableTags(projectTags, parsedCV.projects, 'projects');
+    }
+
+    function renderEditableTags(container, items, key) {
+      container.innerHTML = '';
+      if (!items.length) {
+        const empty = document.createElement('span');
+        empty.className = 'opt';
+        empty.textContent = 'None detected — add one below.';
+        container.appendChild(empty);
+        return;
+      }
+
+      items.forEach((item, index) => {
+        const chip = document.createElement('span');
+        chip.className = 'ai-tag';
+
+        const text = document.createElement('span');
+        text.textContent = item;
+        text.contentEditable = 'true';
+        text.setAttribute('role', 'textbox');
+        text.setAttribute('aria-label', 'Edit ' + key.slice(0, -1));
+        text.addEventListener('blur', () => {
+          const value = text.textContent.trim();
+          if (value) parsedCV[key][index] = value;
+          else text.textContent = parsedCV[key][index];
+        });
+        text.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            text.blur();
+          }
+        });
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Remove ' + item);
+        remove.addEventListener('click', () => {
+          parsedCV[key].splice(index, 1);
+          renderCvTags();
+        });
+
+        chip.appendChild(text);
+        chip.appendChild(remove);
+        container.appendChild(chip);
+      });
+    }
+
+    function addTag(key, input) {
+      if (!parsedCV) return;
+      const value = input.value.trim();
+      if (!value) return;
+      if (parsedCV[key].some(item => item.toLowerCase() === value.toLowerCase())) {
+        input.value = '';
+        return;
+      }
+      parsedCV[key].push(value);
+      input.value = '';
+      renderCvTags();
+    }
+
+    btnAddSkill.addEventListener('click', () => addTag('skills', newSkillInput));
+    newSkillInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addTag('skills', newSkillInput); }
+    });
+    btnAddProject.addEventListener('click', () => addTag('projects', newProjectInput));
+    newProjectInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addTag('projects', newProjectInput); }
+    });
+
+    function populateDraftCompanySelect() {
+      if (!aiDraftCompany) return;
+      let companies = allCompanies.filter(c => selectedCompanyIds.has(c.id));
+      if (companies.length === 0) companies = allCompanies.slice();
+
+      const previous = currentDraftCompanyId;
+      aiDraftCompany.innerHTML = companies.length
+        ? companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
+        : '<option value="">Select a company first</option>';
+
+      const keep = companies.find(c => c.id === previous);
+      if (keep) aiDraftCompany.value = String(keep.id);
+      else if (companies.length) aiDraftCompany.value = String(companies[0].id);
+
+      currentDraftCompanyId = parseInt(aiDraftCompany.value, 10) || null;
+      btnGenerateDraft.disabled = !currentDraftCompanyId || !parsedCV;
+    }
+
+    function updateAiWordCount() {
+      const count = aiDraftBody.value.trim().split(/\s+/).filter(Boolean).length;
+      aiWordCount.textContent = `${count} word${count === 1 ? '' : 's'}`;
+      aiWordCount.style.color = count >= 150 ? '#b42318' : '';
+      return count;
+    }
+
+    function renderMatchedSkills(skills) {
+      currentMatchedSkills = skills || [];
+      aiMatchedSkills.innerHTML = currentMatchedSkills.length
+        ? currentMatchedSkills.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join('')
+        : '<span class="opt">No skills matched</span>';
+    }
+
+    function showDraftForCompany() {
+      currentDraftCompanyId = parseInt(aiDraftCompany.value, 10) || null;
+      const draft = currentDraftCompanyId ? aiDrafts[currentDraftCompanyId] : null;
+      if (!draft) {
+        aiDraftEditor.classList.add('hidden');
+        aiApprovedBadge.classList.add('hidden');
+        return;
+      }
+      aiDraftSubject.value = draft.subject;
+      aiDraftBody.value = draft.body;
+      renderMatchedSkills(draft.matched_skills || []);
+      aiDraftEditor.classList.remove('hidden');
+      aiApprovedBadge.classList.remove('hidden');
+      updateAiWordCount();
+    }
+
+    async function generateAiDraft() {
+      if (!parsedCV) {
+        showToast('Upload and parse your CV first.', 'error');
+        return;
+      }
+      const companyId = parseInt(aiDraftCompany.value, 10);
+      if (!companyId) {
+        showToast('Select a company for this draft.', 'error');
+        return;
+      }
+      const company = allCompanies.find(c => c.id === companyId);
+
+      btnGenerateDraft.disabled = true;
+      btnGenerateDraft.innerHTML = '<span class="spinner" aria-hidden="true"></span> Writing…';
+      aiStatus.textContent = 'Matching your skills to this company and writing…';
+
+      const aiPayload = {
+        parsed: parsedCV,
+        note: inputCustomNote.value.trim(),
+        session_id: aiSessionId
+      };
+      if (company && company.is_custom) {
+        aiPayload.custom_company = {
+          name: company.name,
+          email: company.email,
+          tech_stack: company.tech_stack || [],
+          city: company.city || ''
+        };
+      } else {
+        aiPayload.company_id = companyId;
+      }
+
+      try {
+        const res = await fetch('/api/ai/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(aiPayload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'The draft could not be generated.');
+
+        aiDraftSubject.value = data.subject;
+        aiDraftBody.value = data.body;
+        renderMatchedSkills(data.matched_skills);
+        aiDraftEditor.classList.remove('hidden');
+        aiApprovedBadge.classList.add('hidden');
+        updateAiWordCount();
+        aiStatus.textContent = 'Review and edit the draft, then approve it for this company.';
+        aiDraftEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        aiStatus.textContent = '';
+        showToast(err.message, 'error');
+      } finally {
+        btnGenerateDraft.disabled = false;
+        btnGenerateDraft.innerHTML = generateDraftMarkup;
+      }
+    }
+
+    function approveAiDraft() {
+      const companyId = parseInt(aiDraftCompany.value, 10);
+      const subject = aiDraftSubject.value.trim();
+      const body = aiDraftBody.value.trim();
+      if (!companyId || !subject || !body) {
+        showToast('Add a subject and body before approving.', 'error');
+        return;
+      }
+      if (updateAiWordCount() >= 150) {
+        showToast('Shorten the body to under 150 words before approving.', 'error');
+        return;
+      }
+      aiDrafts[companyId] = {
+        subject,
+        body,
+        matched_skills: currentMatchedSkills.slice()
+      };
+      aiApprovedBadge.classList.remove('hidden');
+      aiStatus.textContent = 'Approved. This draft will be used for this company when you start the campaign.';
+      updateLivePreview();
+    }
+
+    btnGenerateDraft.addEventListener('click', generateAiDraft);
+    btnApproveDraft.addEventListener('click', approveAiDraft);
+    aiDraftCompany.addEventListener('change', () => {
+      showDraftForCompany();
+      updateLivePreview();
+    });
+    [aiDraftSubject, aiDraftBody].forEach(el => el.addEventListener('input', () => {
+      updateAiWordCount();
+      const companyId = parseInt(aiDraftCompany.value, 10);
+      if (companyId && aiDrafts[companyId]) {
+        delete aiDrafts[companyId];
+        aiApprovedBadge.classList.add('hidden');
+        aiStatus.textContent = 'Edited — approve the draft again to use these changes.';
+        updateLivePreview();
+      }
+    }));
+
+    /* ------------------------------------------------------------
+       Sender controls
+       ------------------------------------------------------------ */
+    btnTogglePassword.addEventListener('click', () => {
+      const isPassword = inputAppPassword.type === 'password';
+      inputAppPassword.type = isPassword ? 'text' : 'password';
+      eyeIcon.classList.toggle('hidden', isPassword);
+      eyeOffIcon.classList.toggle('hidden', !isPassword);
+      btnTogglePassword.setAttribute('aria-label', isPassword ? 'Hide App Password' : 'Show App Password');
+      btnTogglePassword.setAttribute('aria-pressed', String(isPassword));
+    });
+
+    btnToggleAppPasswordHelp.addEventListener('click', () => {
+      const isOpen = btnToggleAppPasswordHelp.getAttribute('aria-expanded') === 'true';
+      btnToggleAppPasswordHelp.setAttribute('aria-expanded', String(!isOpen));
+      helpBody.classList.toggle('hidden', isOpen);
+    });
+
+    /* ------------------------------------------------------------
+       Form payload + validation
+       ------------------------------------------------------------ */
+    function getFormData(useDemo = false) {
+      const name = inputName.value.trim();
+      const role = inputRole.value.trim();
+      const senderEmail = inputSenderEmail.value.trim();
+      const appPassword = inputAppPassword.value.trim();
+
+      if (!useDemo) {
+        if (!name) {
+          showToast('Add your full name before sending.', 'error');
+          inputName.focus();
+          return null;
+        }
+        if (!role) {
+          showToast('Add your target focus or skills before sending.', 'error');
+          inputRole.focus();
+          return null;
+        }
+        if (!selectedFile) {
+          showToast('Attach your CV as a PDF before sending.', 'error');
+          dropzone.focus();
+          return null;
+        }
+        if (!senderEmail || !senderEmail.includes('@gmail.com')) {
+          showToast('Enter a valid @gmail.com sender address.', 'error');
+          inputSenderEmail.focus();
+          return null;
+        }
+        if (!appPassword || appPassword.replace(/\s+/g, '').length < 16) {
+          showToast('Enter the 16-character Gmail App Password.', 'error');
+          inputAppPassword.focus();
+          return null;
+        }
+      }
+
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('role', role);
+      fd.append('academic_background', inputAcademic.value.trim());
+      fd.append('phone', inputPhone.value.trim());
+      fd.append('portfolio_url', inputPortfolio.value.trim());
+      fd.append('template_id', selectTemplate.value);
+      fd.append('custom_note', inputCustomNote.value.trim());
+      fd.append('sender_email', senderEmail || (demoMode ? 'demo@reachtech.local' : 'you@gmail.com'));
+      if (!useDemo) {
+        fd.append('app_password', appPassword);
+      }
+      fd.append('cv_file', selectedFile);
+      fd.append('mode', useDemo ? 'sandbox' : 'live');
+
+      const approvedDrafts = {};
+      Object.entries(aiDrafts).forEach(([companyId, draft]) => {
+        if (selectedCompanyIds.has(Number(companyId))) {
+          approvedDrafts[companyId] = { subject: draft.subject, body: draft.body };
+        }
+      });
+      if (Object.keys(approvedDrafts).length > 0) {
+        fd.append('ai_drafts', JSON.stringify(approvedDrafts));
+      }
+      return fd;
+    }
+
+    /* ------------------------------------------------------------
+       Test email
+       ------------------------------------------------------------ */
+    btnSendTest.addEventListener('click', async () => {
+      const fd = getFormData();
+      if (!fd) return;
+
+      btnSendTest.disabled = true;
+      btnSendTest.innerHTML = '<span class="spinner" aria-hidden="true"></span> Sending test…';
+
+      try {
+        const res = await fetch('/api/test-email', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'The test email could not be sent.');
+        showToast(data.message, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btnSendTest.disabled = false;
+        btnSendTest.innerHTML = testButtonMarkup();
+      }
+    });
+
+    /* ------------------------------------------------------------
+       Campaign
+       ------------------------------------------------------------ */
+    btnStartCampaign.addEventListener('click', async () => {
+      if (selectedCompanyIds.size === 0) {
+        showToast('Select at least one company first.', 'error');
+        return;
+      }
+
+      const fd = getFormData(demoMode);
+      if (!fd) return;
+
+      const count = selectedCompanyIds.size;
+      const isDemo = demoMode;
+      const confirmed = await askConfirm({
+        title: isDemo
+          ? `Run the demo for ${count} ${count === 1 ? 'company' : 'companies'}?`
+          : `Send to ${count} ${count === 1 ? 'company' : 'companies'}?`,
+        body: isDemo
+          ? `Each company receives a personalized email with your CV attached.\n\nThis is a simulated campaign — no Gmail credentials are used and nothing leaves this machine.`
+          : `Each company receives a separate, personalized email with your CV attached.\n\nGmail delivery spacing means this takes about ${estimatedMinutes(count)} minute${estimatedMinutes(count) === 1 ? '' : 's'}.`,
+        confirmLabel: isDemo ? 'Run demo campaign' : 'Start sending',
+        danger: false
+      });
+      if (!confirmed) return;
+
+      const selectedList = allCompanies.filter(c => selectedCompanyIds.has(c.id));
+      fd.append(
+        'company_ids',
+        selectedList.filter(c => !c.is_custom).map(c => c.id).join(',')
+      );
+      const customPayload = selectedList
+        .filter(c => c.is_custom)
+        .map(c => ({
+          name: c.name,
+          email: c.email,
+          tech_stack: c.tech_stack || [],
+          city: c.city || ''
+        }));
+      if (customPayload.length) {
+        fd.append('custom_companies', JSON.stringify(customPayload));
+      }
+
+      btnStartCampaign.disabled = true;
+      btnStartCampaign.innerHTML =
+        '<span class="spinner" aria-hidden="true"></span><span id="btnStartCampaignText"></span>';
+      btnStartCampaignText = document.getElementById('btnStartCampaignText');
+      btnStartCampaignText.textContent = isDemo ? 'Running demo…' : 'Verifying credentials…';
+
+      try {
+        const res = await fetch('/api/campaigns/start', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'The campaign could not be started.');
+
+        currentJobId = data.job_id;
+        openProgressModal(data.total, isDemo);
+        listenToStream(currentJobId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btnStartCampaign.innerHTML = `${ICONS.send}<span id="btnStartCampaignText"></span>`;
+        btnStartCampaignText = document.getElementById('btnStartCampaignText');
+        updateSelectedCount();
+      }
+    });
+
+    function openProgressModal(total, isDemo = false) {
+      modalTitle.textContent = 'Sending your application…';
+      modalSubtitle.textContent = isDemo
+        ? 'Simulated delivery — no Gmail credentials used'
+        : 'Personalized emails, spaced ~3.5s apart for deliverability';
+      modalStatusPill.textContent = 'Active';
+      modalStatusPill.className = 'pill pill--active';
+
+      progressText.textContent = `0 of ${total} processed`;
+      progressPercent.textContent = '0%';
+      progressBar.style.width = '0%';
+      progressTrack.setAttribute('aria-valuenow', '0');
+      statSent.textContent = '0';
+      statFailed.textContent = '0';
+      statRemaining.textContent = total;
+      modalLogBox.innerHTML = '<div class="log__line--info">// Connection established. Starting transmissions…</div>';
+
+      btnCancelCampaign.classList.remove('hidden');
+      btnCloseModal.classList.add('hidden');
+      progressModal.classList.remove('hidden');
+    }
+
+    function listenToStream(jobId) {
+      if (eventSource) eventSource.close();
+
+      eventSource = new EventSource(`/api/campaigns/${jobId}/stream`);
+
+      eventSource.addEventListener('init', (e) => {
+        const job = JSON.parse(e.data);
+        updateProgressDisplay(job.sent, job.failed, job.total);
+      });
+
+      eventSource.addEventListener('progress', (e) => {
+        const data = JSON.parse(e.data);
+        updateProgressDisplay(data.sent, data.failed, data.total);
+
+        const logEntry = document.createElement('div');
+        if (data.status === 'sent') {
+          logEntry.className = 'log__line--ok';
+          logEntry.textContent = `[${data.time}] [${data.current}/${data.total}] Delivered — ${data.company}`;
+        } else {
+          logEntry.className = 'log__line--fail';
+          logEntry.textContent = `[${data.time}] [${data.current}/${data.total}] Failed — ${data.company}`;
+        }
+        modalLogBox.appendChild(logEntry);
+        modalLogBox.scrollTop = modalLogBox.scrollHeight;
+      });
+
+      eventSource.addEventListener('finished', (e) => {
+        const data = JSON.parse(e.data);
+        eventSource.close();
+        btnCancelCampaign.classList.add('hidden');
+        btnCloseModal.classList.remove('hidden');
+
+        if (demoMode) {
+          btnViewOutbox.classList.remove('hidden');
+        }
+
+        if (data.status === 'completed') {
+          modalTitle.textContent = 'Campaign complete';
+          modalSubtitle.textContent = `Delivered to ${data.sent} ${data.sent === 1 ? 'company' : 'companies'}.`;
+          modalStatusPill.textContent = 'Finished';
+          modalStatusPill.className = 'pill pill--success';
+          showToast(`Campaign finished. Delivered to ${data.sent} companies.`, 'success');
+        } else if (data.status === 'cancelled') {
+          modalTitle.textContent = 'Campaign stopped';
+          modalSubtitle.textContent = 'Sending was halted before the remaining emails went out.';
+          modalStatusPill.textContent = 'Cancelled';
+          modalStatusPill.className = 'pill pill--warn';
+          showToast('Campaign stopped.', 'info');
+        } else {
+          modalTitle.textContent = 'Campaign stopped with an error';
+          modalSubtitle.textContent = data.error || 'An error occurred while sending.';
+          modalStatusPill.textContent = 'Failed';
+          modalStatusPill.className = 'pill pill--danger';
+          showToast(`Campaign halted: ${data.error}`, 'error');
+        }
+      });
+
+      eventSource.onerror = () => {
+        // EventSource reconnects automatically on temporary drops.
+      };
+    }
+
+    function updateProgressDisplay(sent, failed, total) {
+      const processed = sent + failed;
+      const remaining = Math.max(0, total - processed);
+      const percent = total > 0 ? Math.round((processed / total) * 100) : 0;
+
+      statSent.textContent = sent;
+      statFailed.textContent = failed;
+      statRemaining.textContent = remaining;
+      progressText.textContent = `${processed} of ${total} processed`;
+      progressPercent.textContent = `${percent}%`;
+      progressBar.style.width = `${percent}%`;
+      progressTrack.setAttribute('aria-valuenow', String(percent));
+    }
+
+    btnCancelCampaign.addEventListener('click', async () => {
+      if (!currentJobId) return;
+
+      const confirmed = await askConfirm({
+        title: 'Stop the campaign?',
+        body: 'Emails already sent cannot be recalled. Remaining companies will be skipped.',
+        confirmLabel: 'Stop sending',
+        danger: true
+      });
+      if (!confirmed) return;
+
+      try {
+        await fetch(`/api/campaigns/${currentJobId}/cancel`, { method: 'POST' });
+        showToast('Stopping after the current email…', 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    btnCloseModal.addEventListener('click', () => progressModal.classList.add('hidden'));
+
+    btnViewOutbox.addEventListener('click', async () => {
+      if (!currentJobId) return;
+      await openOutbox(currentJobId);
+    });
+
+    btnCloseOutbox.addEventListener('click', () => outboxDrawer.close());
+
+    outboxDrawer.addEventListener('close', () => {
+      btnViewOutbox.classList.add('hidden');
+    });
+
+    async function openOutbox(jobId) {
+      btnViewOutbox.classList.add('hidden');
+      outboxDrawer.showModal();
+      outboxList.innerHTML = '<div class="outbox-empty">Loading simulated outbox…</div>';
+      outboxEmpty.classList.add('hidden');
+      try {
+        const res = await fetch(`/api/sandbox/outbox?job_id=${jobId}`);
+        const data = await res.json();
+        const items = data.items || [];
+        outboxList.innerHTML = '';
+        outboxEmpty.classList.add('hidden');
+        if (items.length === 0) {
+          outboxEmpty.classList.remove('hidden');
+          return;
+        }
+        for (const item of items) {
+          const itemEl = document.createElement('div');
+          itemEl.className = 'outbox-item';
+
+          const top = document.createElement('div');
+          top.className = 'outbox-item__row';
+          const subj = document.createElement('span');
+          subj.className = 'outbox-item__subject';
+          subj.textContent = item.subject || '(no subject)';
+          top.appendChild(subj);
+          const badge = document.createElement('span');
+          badge.className = 'pill ' + (item.mime_valid === false ? 'pill--danger' : 'pill--success');
+          badge.textContent = item.mime_valid === false ? 'invalid MIME' : 'delivered';
+          top.appendChild(badge);
+
+          const meta = document.createElement('div');
+          meta.className = 'outbox-item__meta';
+          meta.textContent = `${item.company_name || ''} → ${item.recipient_email} · ${item.cv_filename || 'no CV'} · ${item.cv_size_bytes || 0} B · ${item.created_at || ''}`;
+
+          const details = document.createElement('details');
+          details.className = 'outbox-item__details';
+          const summary = document.createElement('summary');
+          summary.textContent = 'View full message';
+          const body = document.createElement('div');
+          body.className = 'outbox-item__body';
+          body.textContent = item.body || '';
+          details.appendChild(summary);
+          details.appendChild(body);
+
+          itemEl.appendChild(top);
+          itemEl.appendChild(meta);
+          itemEl.appendChild(details);
+          outboxList.appendChild(itemEl);
+        }
+      } catch (err) {
+        outboxList.innerHTML = '<div class="outbox-empty">Could not load the simulated outbox.</div>';
+      }
+    }
+
+    btnDemoMode.addEventListener('click', () => {
+      enterDemoMode();
+    });
+
+    btnExitDemo.addEventListener('click', () => {
+      exitDemoMode();
+    });
+
+    optOutForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = optOutEmail.value.trim().toLowerCase();
+      const reason = optOutReason.value.trim();
+      if (!email || !email.includes('@')) {
+        optOutError.textContent = 'Please provide a valid email address.';
+        optOutError.hidden = false;
+        return;
+      }
+      optOutError.hidden = true;
+      btnOptOutSubmit.disabled = true;
+      try {
+        const res = await fetch('/api/public/opt-out', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, reason })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'The opt-out could not be processed.');
+        showToast(data.message || 'Opted out.', 'success');
+        optOutForm.reset();
+        optOutDialog.close();
+      } catch (err) {
+        optOutError.textContent = err.message;
+        optOutError.hidden = false;
+      } finally {
+        btnOptOutSubmit.disabled = false;
+      }
+    });
+
+    optOutCancel.addEventListener('click', () => optOutDialog.close());
+    optOutDialog.addEventListener('cancel', (e) => { e.preventDefault(); optOutCancel.click(); });
+
+    /* ------------------------------------------------------------
+       Start
+       ------------------------------------------------------------ */
+    fetchCompanies();
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+name: Keep Supabase awake
+
+on:
+  schedule:
+    # Daily at 09:00 UTC. Supabase free-tier projects pause after 7 days
+    # without activity, so a daily database ping keeps it active.
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping database health endpoint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Curl /health/db
+        env:
+          APP_HEALTH_URL: ${{ secrets.APP_HEALTH_URL }}
+        run: |
+          if [ -z "$APP_HEALTH_URL" ]; then
+            echo "::error::APP_HEALTH_URL secret is not set. Use the full URL, e.g. https://your-app.example/health/db"
+            exit 1
+          fi
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 10 \
+            --max-time 30 \
+            "$APP_HEALTH_URL"

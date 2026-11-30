@@ -1,0 +1,62 @@
+name,email,tech_stack,city
+Northstar Labs,hello@northstarlabs.example,React;TypeScript;Node.js;PostgreSQL,Amman
+Cedar Byte,careers@cedarbyte.example,Python;Django;PostgreSQL;Docker,Amman
+Atlas Forge,jobs@atlasforge.example,Java;Spring Boot;AWS;PostgreSQL,Irbid
+Blue Harbor Tech,team@blueharbortech.example,Flutter;Dart;Firebase;REST,Amman
+Lumen Grid,hello@lumengrid.example,Vue.js;JavaScript;Node.js;GraphQL,Remote
+Pixel Nomad,work@pixelnomad.example,Figma;React;CSS;Storybook,Amman
+Cedar & Circuit,hello@cedarandcircuit.example,Python;FastAPI;Redis;Docker,Zarqa
+Orbit Nine,careers@orbitnine.example,Go;Kubernetes;gRPC;PostgreSQL,Amman
+Meridian Stack,jobs@meridianstack.example,TypeScript;React;Next.js;Prisma,Aqaba
+Quartz Peak,team@quartzpeak.example,Python;SQL;Pandas;Airflow,Amman
+Harborline Systems,hello@harborlinesystems.example,C#;.NET;Azure;SQL Server,Amman
+Juniper Cloud,careers@junipercloud.example,AWS;Terraform;Python;Linux,Remote
+Neon Ledger,team@neonledger.example,Node.js;TypeScript;PostgreSQL;Stripe,Amman
+Slate Robotics,jobs@slaterobotics.example,C++;Python;ROS;Computer Vision,Irbid
+Copper Finch,hello@copperfinch.example,JavaScript;React;Node.js;MongoDB,Amman
+Aero Atlas,careers@aeroatlas.example,Java;Kotlin;Android;Firebase,Amman
+Bright Loop,team@brightloop.example,Python;Flask;PostgreSQL;Celery,Zarqa
+Fjord Analytics,hello@fjordanalytics.example,Python;Snowflake;dbt;SQL,Remote
+Granite Works,jobs@graniteworks.example,TypeScript;Angular;RxJS;Node.js,Amman
+Helix Commerce,careers@helixcommerce.example,PHP;Laravel;MySQL;Redis,Amman
+Indigo Stack,team@indigostack.example,React;TypeScript;Tailwind;Vite,Amman
+Jetstream Data,hello@jetstreamdata.example,Python;Kafka;Spark;AWS,Aqaba
+Kite & Kernel,jobs@kiteandkernel.example,Rust;Go;PostgreSQL;Docker,Remote
+Lantern Logic,careers@lanternlogic.example,Python;FastAPI;React;PostgreSQL,Amman
+Mesa Software,team@mesasoftware.example,Java;Spring Boot;Kubernetes;MySQL,Amman
+Nimbus Foundry,hello@nimbusfoundry.example,AWS;Docker;Terraform;Python,Remote
+Opal Systems,jobs@opalsystems.example,C#;Unity;TypeScript;Azure,Irbid
+Pinecone Labs,careers@pineconelabs.example,Python;PyTorch;FastAPI;PostgreSQL,Amman
+Quiet River Tech,team@quietrivertech.example,PHP;Symfony;MySQL;Docker,Zarqa
+Redwood Signal,hello@redwoodsignal.example,Go;Kubernetes;Kafka;GCP,Amman
+Silverline Apps,jobs@silverlineapps.example,Swift;iOS;SwiftUI;Firebase,Amman
+Tidepool Digital,careers@tidepooldigital.example,JavaScript;React;Node.js;PostgreSQL,Aqaba
+Umbra Works,team@umbraworks.example,Python;Django;HTMX;PostgreSQL,Amman
+Vertex Grove,hello@vertexgrove.example,TypeScript;React;GraphQL;Node.js,Remote
+Willow Byte,jobs@willowbyte.example,Python;SQL;Tableau;Snowflake,Amman
+Xenon Harbor,careers@xenonharbor.example,Java;Microservices;Docker;AWS,Amman
+Yellowbrick Data,team@yellowbrickdata.example,Python;Airflow;dbt;BigQuery,Remote
+Zephyr Stack,hello@zephyrstack.example,Elixir;Phoenix;PostgreSQL;LiveView,Amman
+Acorn Analytics,jobs@acornanalytics.example,R;Python;SQL;Power BI,Amman
+Basalt Software,careers@basaltsoftware.example,C++;Qt;Linux;Git,Irbid
+Cobalt Junction,team@cobaltjunction.example,Node.js;Express;MongoDB;Docker,Zarqa
+Driftwood Labs,hello@driftwoodlabs.example,React;TypeScript;Redux;Jest,Amman
+Ember Systems,jobs@embersystems.example,Go;gRPC;PostgreSQL;Prometheus,Remote
+Foxglove Tech,careers@foxglovetech.example,Python;OpenCV;TensorFlow;FastAPI,Amman
+Glacier Grid,team@glaciergrid.example,AWS;Lambda;DynamoDB;TypeScript,Remote
+Hearthline Data,hello@hearthlinedata.example,Python;Spark;Kafka;Databricks,Amman
+Ironwood Cloud,jobs@ironwoodcloud.example,Kubernetes;Istio;Go;GCP,Aqaba
+Jade Circuit,careers@jadecircuit.example,JavaScript;Svelte;Node.js;SQLite,Amman
+Kestrel Software,team@kestrelsoftware.example,Java;Quarkus;PostgreSQL;Docker,Irbid
+Larkspur Labs,hello@larkspurlabs.example,Python;Jupyter;Pandas;scikit-learn,Amman
+Moonstone Media,jobs@moonstonemedia.example,JavaScript;Three.js;WebGL;CSS,Amman
+Nightjar Tech,careers@nightjartech.example,TypeScript;React Native;Expo;Firebase,Remote
+Onyx Foundry,team@onyxfoundry.example,Rust;WebAssembly;PostgreSQL;Docker,Amman
+Pebble Stack,hello@pebblestack.example,Python;Django REST;Celery;Redis,Zarqa
+Quill & Query,jobs@quillandquery.example,TypeScript;Next.js;Prisma;PostgreSQL,Amman
+Riverstone Systems,careers@riverstonesystems.example,Java;Spring;Kafka;Oracle,Amman
+Saffron Software,team@saffronsoftware.example,Flutter;Dart;REST;SQLite,Aqaba
+Thistle Tech,hello@thistletech.example,Python;Pyramid;PostgreSQL;Docker,Amman
+Understory Data,jobs@understorydata.example,Scala;Spark;Kafka;AWS,Remote
+Velvet Logic,careers@velvetlogic.example,JavaScript;React;Node.js;GraphQL,Amman
+Wren & Wire,team@wrenandwire.example,Go;PostgreSQL;Redis;Docker,Amman

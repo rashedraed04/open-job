@@ -1,0 +1,1 @@
+"""Explicit email delivery adapters."""
