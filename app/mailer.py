@@ -1,38 +1,33 @@
-"""Campaign worker: adapter-driven sending with DB-backed suppression/cooldown/logging."""
+"""Campaign worker: one reviewed email, rendered per company and delivered
+through a transport adapter with DB-backed suppression, cooldown and logging."""
 
 import hashlib
 import logging
+import random
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
-from app.adapters import factory as delivery_factory
-from app.adapters.base import EmailDeliveryAdapter
-from app.adapters.mime import build_message  # noqa: F401  (re-exported for compatibility)
+from sqlalchemy.exc import IntegrityError
+
+from app.adapters.base import DeliveryResult, EmailDeliveryAdapter
 from app.adapters.oauth import OAuthNotConfigured
-from app.adapters.smtp import SmtpGmailAdapter
 from app.campaign_store import update_campaign
 from app.companies import Company
-from app.config import SEND_COOLDOWN_DAYS, SEND_DELAY_SECONDS
+from app.config import (
+    SEND_COOLDOWN_DAYS,
+    SEND_DELAY_MAX_SECONDS,
+    SEND_DELAY_MIN_SECONDS,
+)
 from app.database import sync_session_factory
 from app.jobs import CampaignJob, JobStatus
 from app.models import CampaignStatus, DeliveryLog, DeliveryStatus, SuppressedEmail
-from app.templates_engine import render_email, sanitize_single_line
+from app.templates_engine import render_for_company, sanitize_multiline, sanitize_single_line
 
 logger = logging.getLogger(__name__)
 
-
-class GmailAuthError(Exception):
-    pass
-
-
-class GmailConnectionError(Exception):
-    pass
-
-
-def verify_gmail_login(email: str, app_password: str) -> Tuple[bool, str]:
-    """Test SMTP connection and credentials with Gmail."""
-    return SmtpGmailAdapter(email, app_password).verify()
+COPY_SUBJECT_PREFIX = "[Your copy] "
+_TICK = 0.2
 
 
 def _make_idempotency_key(sender: str, recipient: str) -> str:
@@ -53,8 +48,8 @@ def _is_suppressed(session, email: str) -> bool:
 
 
 def _is_within_cooldown(session, sender: str, recipient: str) -> bool:
-    """Return True if a successful delivery to this (sender, recipient) pair
-    already exists within the cooldown window."""
+    """True if a successful delivery to this (sender, recipient) pair already
+    exists within the cooldown window."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=SEND_COOLDOWN_DAYS)
     row = (
         session.query(DeliveryLog)
@@ -69,81 +64,129 @@ def _is_within_cooldown(session, sender: str, recipient: str) -> bool:
     return row is not None
 
 
-def send_test_email(
-    sender_email: str,
-    app_password: str,
-    profile_data: Dict[str, Any],
-    cv_bytes: bytes,
-    cv_filename: str
-) -> Tuple[bool, str]:
-    """Send a single test email directly to the applicant's own inbox."""
-    adapter = delivery_factory.build_adapter(
-        "live",
-        sender_email=sender_email,
-        app_password=app_password,
-    )
+def _write_delivery_log(db, entry: DeliveryLog) -> None:
+    """Insert a log row; on a same-day key collision keep the strongest outcome.
+
+    The idempotency key is one row per (sender, recipient, day). If a send
+    failed earlier today and succeeds now, the existing row is upgraded to
+    ``sent`` so the 30-day cooldown still sees it. Dropping it (the old
+    behaviour) let the same company be emailed again the next day.
+    """
+    db.add(entry)
     try:
-        auth_ok, auth_msg = adapter.verify()
-        if not auth_ok:
-            return False, auth_msg
+        db.commit()
+        return
+    except IntegrityError:
+        db.rollback()
 
-        subject, body = render_email(
-            template_id=profile_data.get("template_id", "internship"),
-            name=profile_data.get("name", "Applicant"),
-            role=profile_data.get("role", "Software Development"),
-            academic_background=profile_data.get("academic_background", ""),
-            company="[Preview Company / Your Inbox]",
-            phone=profile_data.get("phone", ""),
-            portfolio_url=profile_data.get("portfolio_url", ""),
-            custom_note=profile_data.get("custom_note", ""),
-        )
-        subject = f"[TEST PREVIEW] {subject}"
+    if entry.status != DeliveryStatus.sent:
+        return
+    existing = (
+        db.query(DeliveryLog)
+        .filter(DeliveryLog.idempotency_key == entry.idempotency_key)
+        .first()
+    )
+    if existing is None or existing.status == DeliveryStatus.sent:
+        return
+    existing.status = DeliveryStatus.sent
+    existing.campaign_id = entry.campaign_id
+    existing.subject = entry.subject
+    existing.body_preview = entry.body_preview
+    existing.error_message = None
+    db.commit()
 
-        try:
-            result = adapter.send(
-                recipient_email=sender_email,
-                subject=subject,
-                body=body,
-                cv_bytes=cv_bytes,
-                cv_filename=cv_filename,
-                metadata={"mode": "live", "job_id": "test", "campaign_id": None},
-            )
-        except OAuthNotConfigured as exc:
-            return False, str(exc)
 
-        if result.success:
-            return True, f"Test email successfully sent to {sender_email}! Check your inbox and spam folder."
-        return False, f"Failed to send test email: {result.message}"
-    finally:
-        adapter.close()
+def _wait_or_cancel(job: CampaignJob, seconds: float, sleep: Callable[[float], None]) -> bool:
+    """Sleep up to *seconds*, waking early on cancel. Returns True if cancelled."""
+    elapsed = 0.0
+    while elapsed < seconds:
+        if job.cancel_event.is_set() or job.is_terminal:
+            return True
+        step = min(_TICK, seconds - elapsed)
+        sleep(step)
+        elapsed += step
+    return job.cancel_event.is_set() or job.is_terminal
+
+
+def _safe_send(adapter: EmailDeliveryAdapter, **kwargs) -> DeliveryResult:
+    try:
+        return adapter.send(**kwargs)
+    except OAuthNotConfigured as exc:
+        return DeliveryResult(success=False, status="failed", message=str(exc))
 
 
 def run_campaign_worker(
     job: CampaignJob,
     sender_email: str,
     adapter: EmailDeliveryAdapter,
-    profile_data: Dict[str, Any],
+    subject: str,
+    body: str,
     companies: List[Company],
     cv_bytes: bytes,
-    cv_filename: str
+    cv_filename: str,
+    sender_name: str = "",
+    send_copy: bool = False,
+    undo_seconds: float = 0.0,
+    delay_range: Optional[Tuple[float, float]] = None,
+    sleep: Callable[[float], None] = time.sleep,
 ):
-    """
-    Background worker that sends emails to selected companies one by one.
-    Memory cleanup is guaranteed in the finally block.
+    """Send one reviewed email to each company, one by one.
+
+    Order of events: undo window → optional copy to the sender → per-company
+    suppression / cooldown checks → render ``{company}`` → deliver → log.
+    Memory holding the CV is released in ``finally``.
     """
     sender = (sender_email or "").strip().lower()
-    job.transition_to(JobStatus.running)
-    if job.campaign_id is not None:
-        update_campaign(job.campaign_id, CampaignStatus.running)
+    low, high = delay_range or (SEND_DELAY_MIN_SECONDS, SEND_DELAY_MAX_SECONDS)
+    subject = sanitize_single_line(subject, 150)
+    body = sanitize_multiline(body)
+
+    def base_metadata(company_name: str, company_id: Optional[int]) -> dict:
+        return {
+            "campaign_id": job.campaign_id,
+            "job_id": job.job_id,
+            "company_id": company_id,
+            "company_name": company_name,
+            "sender_email": sender,
+            "sender_name": sender_name,
+            "mode": job.mode,
+        }
 
     try:
-        template_id = profile_data.get("template_id", "internship")
-        name = profile_data.get("name", "")
-        role = profile_data.get("role", "")
-        academic_background = profile_data.get("academic_background", "")
-        phone = profile_data.get("phone", "")
-        portfolio_url = profile_data.get("portfolio_url", "")
-        custom_note = profile_data.get("custom_note", "")
+        # ── Undo window: nothing has left yet, cancelling costs nothing ──
+        if undo_seconds > 0 and _wait_or_cancel(job, undo_seconds, sleep):
+            if job.mark_finished(JobStatus.cancelled, "Cancelled before any email was sent."):
+                if job.campaign_id is not None:
+                    update_campaign(job.campaign_id, CampaignStatus.cancelled)
+            return
+        if job.is_terminal:
+            return
+
+        job.transition_to(JobStatus.running)
+        if job.campaign_id is not None:
+            update_campaign(job.campaign_id, CampaignStatus.running)
+
+        # ── Copy to the sender, rendered for the first company ──
+        if send_copy and companies and sender:
+            example = companies[0]
+            result = _safe_send(
+                adapter,
+                recipient_email=sender,
+                subject=sanitize_single_line(
+                    COPY_SUBJECT_PREFIX + render_for_company(subject, example.name), 150
+                ),
+                body=render_for_company(body, example.name),
+                cv_bytes=cv_bytes,
+                cv_filename=cv_filename,
+                metadata=base_metadata("Your copy", None),
+            )
+            job.copy_status = "sent" if result.success else "failed"
+            job.push_event("copy", {
+                "status": job.copy_status,
+                "recipient": sender,
+                "example_company": example.name,
+                "error": result.message if not result.success else "",
+            })
 
         for idx, company in enumerate(companies):
             if job.cancel_event.is_set() or job.is_terminal:
@@ -156,126 +199,103 @@ def run_campaign_worker(
 
             with sync_session_factory() as db:
                 if _is_suppressed(db, recipient):
-                    _record_skip(
-                        db, job, idx, company, sender, "suppressed",
-                        "Recipient opted out", job.campaign_id
-                    )
+                    _record_skip(db, job, idx, company, sender, "suppressed",
+                                 "This company has opted out of emails.")
                     continue
-
                 if job.mode == "live" and _is_within_cooldown(db, sender, recipient):
-                    _record_skip(
-                        db, job, idx, company, sender, "skipped",
-                        f"Already sent within {SEND_COOLDOWN_DAYS}-day cooldown", job.campaign_id
-                    )
+                    _record_skip(db, job, idx, company, sender, "skipped",
+                                 f"You already emailed them in the last {SEND_COOLDOWN_DAYS} days.")
                     continue
 
-            approved_draft = (profile_data.get("ai_drafts") or {}).get(str(company.id))
-            if approved_draft:
-                subject = sanitize_single_line(approved_draft.get("subject", ""), 150)
-                body = str(approved_draft.get("body", "")).replace("\r\n", "\n").strip()
-            else:
-                subject, body = render_email(
-                    template_id=template_id,
-                    name=name,
-                    role=role,
-                    academic_background=academic_background,
-                    company=company.name,
-                    phone=phone,
-                    portfolio_url=portfolio_url,
-                    custom_note=custom_note
-                )
+            company_subject = sanitize_single_line(render_for_company(subject, company.name), 150)
+            company_body = render_for_company(body, company.name)
 
-            result = adapter.send(
+            result = _safe_send(
+                adapter,
                 recipient_email=recipient,
-                subject=subject,
-                body=body,
+                subject=company_subject,
+                body=company_body,
                 cv_bytes=cv_bytes,
                 cv_filename=cv_filename,
-                metadata={
-                    "campaign_id": job.campaign_id,
-                    "job_id": job.job_id,
-                    # Session-uploaded companies have no persistent DB row.
-                    "company_id": None if company.is_custom else company.id,
-                    "company_name": company.name,
-                    "sender_email": sender,
-                    "mode": job.mode,
-                }
+                metadata=base_metadata(company.name, None if company.is_custom else company.id),
             )
-
             send_success = bool(result and result.success and result.status == "sent")
             send_error = (result.message if result else "") or ""
 
-            timestamp = time.strftime("%H:%M:%S")
-
             if job.mode == "live":
                 with sync_session_factory() as db:
-                    idem_key = _make_idempotency_key(sender, recipient)
-                    log_status = DeliveryStatus.sent if send_success else DeliveryStatus.failed
-                    log_entry = DeliveryLog(
+                    _write_delivery_log(db, DeliveryLog(
                         campaign_id=job.campaign_id,
                         company_id=None if company.is_custom else company.id,
                         sender_email=sender,
                         recipient_email=recipient,
-                        status=log_status,
-                        subject=subject,
-                        body_preview=body[:200],
+                        status=DeliveryStatus.sent if send_success else DeliveryStatus.failed,
+                        subject=company_subject,
+                        body_preview=company_body[:200],
                         error_message=send_error or None,
-                        idempotency_key=idem_key,
-                    )
-                    db.add(log_entry)
-                    try:
-                        db.commit()
-                    except Exception:
-                        db.rollback()  # idempotency_key collision — harmless
+                        idempotency_key=_make_idempotency_key(sender, recipient),
+                    ))
 
             if send_success:
                 job.sent += 1
             else:
                 job.failed += 1
 
-            status_label = "sent" if send_success else "failed"
-            status_entry = {
-                "index": idx + 1,
-                "company": company.name,
-                "email": company.email,
-                "status": status_label,
-                "time": timestamp
-            }
-            if send_error:
-                status_entry["error"] = send_error
+            remaining = len(companies) - idx - 1
+            next_in = round(random.uniform(low, high), 1) if job.mode == "live" and remaining else 0.0
+            _push_progress(job, idx, company, "sent" if send_success else "failed",
+                           send_error, next_in)
 
-            job.logs.append(status_entry)
-            job.push_event("progress", {
-                "current": idx + 1,
-                "total": job.total,
-                "sent": job.sent,
-                "failed": job.failed,
-                "company": company.name,
-                "status": status_label,
-                "time": timestamp
-            })
+            if next_in and _wait_or_cancel(job, next_in, sleep):
+                if not job.is_terminal:
+                    job.mark_finished(JobStatus.cancelled, "Sending stopped by user.")
+                return
 
-            if idx < len(companies) - 1 and job.mode == "live":
-                sleep_chunks = int(SEND_DELAY_SECONDS / 0.2)
-                for _ in range(sleep_chunks):
-                    if job.cancel_event.is_set():
-                        break
-                    time.sleep(0.2)
-
-        if not job.is_terminal:
-            job.mark_finished(JobStatus.completed)
-            if job.campaign_id is not None:
-                update_campaign(job.campaign_id, CampaignStatus.completed, sent=job.sent, failed=job.failed)
+        if job.mark_finished(JobStatus.completed) and job.campaign_id is not None:
+            update_campaign(job.campaign_id, CampaignStatus.completed, sent=job.sent, failed=job.failed)
 
     except Exception as e:
-        logger.error("Job %s fatal error: %s", job.job_id, e)
-        job.mark_finished(JobStatus.failed, str(e))
-        if job.campaign_id is not None:
+        logger.exception("Job %s fatal error", job.job_id)
+        if job.mark_finished(JobStatus.failed, str(e)) and job.campaign_id is not None:
             update_campaign(job.campaign_id, CampaignStatus.failed, sent=job.sent, failed=job.failed)
 
     finally:
         adapter.close()
         del cv_bytes
+
+
+def _push_progress(
+    job: CampaignJob,
+    idx: int,
+    company: Company,
+    status_label: str,
+    error: str = "",
+    next_in: float = 0.0,
+) -> None:
+    timestamp = time.strftime("%H:%M:%S")
+    entry = {
+        "index": idx + 1,
+        "company": company.name,
+        "email": company.email,
+        "status": status_label,
+        "time": timestamp,
+    }
+    if error:
+        entry["error"] = error
+    job.logs.append(entry)
+    job.push_event("progress", {
+        "current": idx + 1,
+        "total": job.total,
+        "sent": job.sent,
+        "failed": job.failed,
+        "skipped": job.skipped,
+        "company": company.name,
+        "email": company.email,
+        "status": status_label,
+        "error": error,
+        "time": timestamp,
+        "next_in": next_in,
+    })
 
 
 def _record_skip(
@@ -286,44 +306,19 @@ def _record_skip(
     sender: str,
     status_label: str,
     reason: str,
-    campaign_id: Optional[int] = None,
 ):
-    """Log a skipped/suppressed delivery and push SSE event."""
-    timestamp = time.strftime("%H:%M:%S")
-    job.failed += 1
+    """Log a skipped/suppressed delivery and push an SSE event."""
+    job.skipped += 1
 
     if job.mode == "live":
-        idem_key = _make_idempotency_key(sender, company.email.lower())
-        log_entry = DeliveryLog(
-            campaign_id=campaign_id,
+        _write_delivery_log(db, DeliveryLog(
+            campaign_id=job.campaign_id,
             company_id=None if company.is_custom else company.id,
             sender_email=sender,
             recipient_email=company.email.lower(),
             status=DeliveryStatus.suppressed if status_label == "suppressed" else DeliveryStatus.skipped,
             error_message=reason,
-            idempotency_key=idem_key,
-        )
-        db.add(log_entry)
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
+            idempotency_key=_make_idempotency_key(sender, company.email.lower()),
+        ))
 
-    status_entry = {
-        "index": idx + 1,
-        "company": company.name,
-        "email": company.email,
-        "status": status_label,
-        "error": reason,
-        "time": timestamp
-    }
-    job.logs.append(status_entry)
-    job.push_event("progress", {
-        "current": idx + 1,
-        "total": job.total,
-        "sent": job.sent,
-        "failed": job.failed,
-        "company": company.name,
-        "status": status_label,
-        "time": timestamp
-    })
+    _push_progress(job, idx, company, status_label, reason)

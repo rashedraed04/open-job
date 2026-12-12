@@ -56,6 +56,7 @@ class CampaignJob:
         self.campaign_id = campaign_id
         self.sent = 0
         self.failed = 0
+        self.skipped = 0
         self._status = JobStatus.queued
         self.current_company: str = ""
         self.error_message: Optional[str] = None
@@ -63,6 +64,9 @@ class CampaignJob:
         self.cancel_event: threading.Event = threading.Event()
         self.created_at: float = time.time()
         self.finished_at: Optional[float] = None
+        # Undo window: nothing is delivered before ``starts_at``.
+        self.starts_at: float = self.created_at
+        self.copy_status: Optional[str] = None  # None | "sent" | "failed"
         self._subscribers: List[asyncio.Queue] = []
         self._lock = threading.Lock()
 
@@ -117,7 +121,9 @@ class CampaignJob:
                 "status": self.status.value,
                 "sent": self.sent,
                 "failed": self.failed,
+                "skipped": self.skipped,
                 "total": self.total,
+                "copy_status": self.copy_status,
                 "error": self.error_message,
             }}
             for q in list(self._subscribers):
@@ -134,6 +140,7 @@ class CampaignJob:
             "total": self.total,
             "sent": self.sent,
             "failed": self.failed,
+            "skipped": self.skipped,
             "current_company": self.current_company,
             "error_message": self.error_message,
             "logs": self.logs[-20:],
@@ -141,6 +148,8 @@ class CampaignJob:
             "finished_at": self.finished_at,
             "mode": self.mode,
             "campaign_id": self.campaign_id,
+            "starts_at": self.starts_at,
+            "copy_status": self.copy_status,
         }
 
 
@@ -186,8 +195,13 @@ class JobManager:
         job = self.get_job(job_id)
         if not job or job.status not in (JobStatus.queued, JobStatus.running):
             return False
+        before_first_send = job.status == JobStatus.queued
         job.cancel_event.set()
-        job.mark_finished(JobStatus.cancelled, "Campaign cancelled by user.")
+        job.mark_finished(
+            JobStatus.cancelled,
+            "Cancelled before any email was sent." if before_first_send
+            else "Sending stopped by user.",
+        )
         return True
 
     def cleanup_expired(self):

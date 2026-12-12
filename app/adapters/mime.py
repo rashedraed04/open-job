@@ -4,6 +4,7 @@ from email import message_from_bytes
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 from typing import Tuple
 
 
@@ -14,10 +15,16 @@ def build_message(
     body: str,
     cv_bytes: bytes,
     cv_filename: str,
+    sender_name: str = "",
 ) -> MIMEMultipart:
-    """Build the MIME email used by every transport."""
+    """Build the MIME email used by every transport.
+
+    ``sender_name`` gives the inbox a human From line ("Layla Haddad
+    <layla@gmail.com>") instead of a bare address.
+    """
     msg = MIMEMultipart()
-    msg["From"] = sender_email
+    name = " ".join((sender_name or "").split())[:80]
+    msg["From"] = formataddr((name, sender_email)) if name else sender_email
     msg["To"] = recipient_email
     msg["Subject"] = subject
     msg.attach(MIMEText(body, "plain", "utf-8"))

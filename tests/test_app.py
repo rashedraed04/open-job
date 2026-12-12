@@ -24,18 +24,30 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.security import PDFValidationError, rate_limiter, validate_pdf_content
 from app.seed import seed_companies_from_csv
-from app.templates_engine import render_email
+from app.templates_engine import cv_attachment_name, render_for_company, sanitize_single_line
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
+
+# One reviewed email, as the UI submits it after step 2.
+EMAIL = {
+    "subject": "Junior backend application: Python, Sender Name",
+    "body": (
+        "Dear {company} team,\n\n"
+        "Most recently, I built a booking API in Python that two faculties use.\n\n"
+        "A junior backend role at {company} is what I'm looking for. "
+        "The attached CV has the details.\n\nThanks,\nSender Name"
+    ),
+    "sender_name": "Sender Name",
+}
 
 
 def _reset_rate_limiter():
     rate_limiter._active_jobs_per_ip.clear()
     rate_limiter._campaigns.clear()
-    rate_limiter._tests.clear()
     rate_limiter._sandbox_campaigns.clear()
     rate_limiter._active_sandbox_jobs_per_ip.clear()
     rate_limiter._ai.clear()
+    rate_limiter._lints.clear()
 
 
 # ── Use a session-scoped fixture so the lifespan runs once ───────────────────
@@ -69,28 +81,15 @@ def test_seed_idempotent(test_client):
     assert after == before
 
 
-# ── 2. Template rendering & safety ──────────────────────────────────────────
+# ── 2. Placeholder rendering & header safety ────────────────────────────────
 
-def test_template_rendering_and_safety():
-    subject, body = render_email(
-        template_id="internship",
-        name="John Doe {test}",
-        role="Frontend & Flutter",
-        academic_background="4th Year CS Student\r\nNewline injection attempt",
-        company="Tech Corp",
-        phone="0791234567",
-        portfolio_url="https://github.com/johndoe",
-        custom_note="I built an open source library."
-    )
-    assert "Internship Opportunity Inquiry" in subject
-    assert "John Doe {test}" in subject
-    assert "\r" not in subject
-    assert "\n" not in subject
-    assert "Dear Hiring Team at Tech Corp," in body
-    assert "Frontend & Flutter" in body
-    assert "0791234567" in body
-    assert "https://github.com/johndoe" in body
-    assert "I built an open source library." in body
+def test_render_for_company_and_header_sanitising():
+    assert render_for_company("Dear {company} team, {company}!", "Tech Corp") == "Dear Tech Corp team, Tech Corp!"
+    # Only {company} is a placeholder; anything else is left for the checker to block.
+    assert render_for_company("{name}", "Tech Corp") == "{name}"
+    assert sanitize_single_line("Hello\r\nBcc: victim@example.com") == "Hello Bcc: victim@example.com"
+    assert cv_attachment_name("Layla Haddad") == "Layla_Haddad_CV.pdf"
+    assert cv_attachment_name("", fallback="cv.pdf") == "cv.pdf"
 
 
 # ── 3. PDF validation ───────────────────────────────────────────────────────
@@ -127,54 +126,16 @@ def test_api_companies(test_client):
     data = res.json()
     assert data["total"] == 61
     assert len(data["companies"]) == 61
-    assert len(data["templates"]) == 3
+    assert {"id", "name", "email", "city"} <= set(data["companies"][0])
 
 
-# ── 5. Preview ───────────────────────────────────────────────────────────────
-
-def test_api_preview(test_client):
-    res = test_client.post("/api/preview", json={
-        "template_id": "internship",
-        "name": "Sarah",
-        "role": "Data Analyst",
-        "academic_background": "CS Senior",
-        "company_name": "Northstar Labs"
-    })
-    assert res.status_code == 200
-    data = res.json()
-    assert "Sarah" in data["subject"]
-    assert "Northstar Labs" in data["body"]
-
-
-# ── 6. Test email ────────────────────────────────────────────────────────────
-
-@patch("smtplib.SMTP")
-def test_api_test_email(mock_smtp, test_client):
-    _reset_rate_limiter()
-    mock_server = MagicMock()
-    mock_smtp.return_value = mock_server
-
-    response = test_client.post(
-        "/api/test-email",
-        data={
-            "sender_email": "testapplicant@gmail.com",
-            "app_password": "abcd efgh ijkl mnop",
-            "name": "Test Applicant",
-            "role": "QA Engineer",
-            "academic_background": "CS Grad",
-            "phone": "0790000000",
-            "portfolio_url": "",
-            "template_id": "internship",
-            "custom_note": ""
-        },
-        files={
-            "cv_file": ("test_cv.pdf", VALID_PDF, "application/pdf")
-        }
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert "testapplicant@gmail.com" in data["message"]
+def test_api_config_describes_the_flow(test_client):
+    data = test_client.get("/api/config").json()
+    assert data["company_count"] == 61
+    assert data["word_limit"] == 170
+    assert [t["id"] for t in data["tones"]] == ["concise", "warm", "formal"]
+    assert {"min", "max"} <= set(data["send_delay"])
+    assert data["oauth"]["connected"] is False
 
 
 # ── 7. Campaign start, cancel, SSE stream ───────────────────────────────────
@@ -190,11 +151,8 @@ def test_api_campaign_start_and_cancel(mock_smtp, test_client):
         data={
             "sender_email": "sender@gmail.com",
             "app_password": "abcd efgh ijkl mnop",
-            "name": "Sender Name",
-            "role": "Backend Engineer",
-            "academic_background": "SWE Senior",
-            "company_ids": "1,2,3,4,5",
-            "template_id": "internship"
+            **EMAIL,
+            "company_ids": "1,2,3,4,5"
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf")
@@ -226,10 +184,8 @@ def test_api_campaign_stream(mock_smtp, test_client):
         data={
             "sender_email": "streamer@gmail.com",
             "app_password": "abcd efgh ijkl mnop",
-            "name": "Streamer",
-            "role": "Fullstack",
-            "company_ids": "1",
-            "template_id": "internship"
+            **EMAIL,
+            "company_ids": "1"
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf")
@@ -301,10 +257,8 @@ def test_suppressed_email_filtered_from_campaign(mock_smtp, test_client):
         data={
             "sender_email": "supptest@gmail.com",
             "app_password": "abcd efgh ijkl mnop",
-            "name": "Supp Test",
-            "role": "Dev",
-            "company_ids": "2",
-            "template_id": "internship"
+            **EMAIL,
+            "company_ids": "2"
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf")
@@ -336,10 +290,8 @@ def test_duplicate_send_blocked_within_cooldown(mock_smtp, test_client):
         data={
             "sender_email": sender,
             "app_password": "abcd efgh ijkl mnop",
-            "name": "CD Tester",
-            "role": "Dev",
-            "company_ids": "10",
-            "template_id": "internship"
+            **EMAIL,
+            "company_ids": "10"
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf")
@@ -365,10 +317,8 @@ def test_duplicate_send_blocked_within_cooldown(mock_smtp, test_client):
         data={
             "sender_email": sender,
             "app_password": "abcd efgh ijkl mnop",
-            "name": "CD Tester",
-            "role": "Dev",
-            "company_ids": "10",
-            "template_id": "internship"
+            **EMAIL,
+            "company_ids": "10"
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf")
@@ -385,9 +335,10 @@ def test_duplicate_send_blocked_within_cooldown(mock_smtp, test_client):
         time.sleep(0.2)
 
     status_2 = test_client.get(f"/api/campaigns/{job_id_2}").json()
-    # Second campaign should have 0 sent, 1 failed (skipped due to cooldown)
+    # Second campaign: nothing sent, the recipient is skipped (not failed).
     assert status_2["sent"] == 0, f"Second campaign: expected sent=0, got {status_2}"
-    assert status_2["failed"] == 1, f"Second campaign: expected failed=1, got {status_2}"
+    assert status_2["skipped"] == 1, f"Second campaign: expected skipped=1, got {status_2}"
+    assert status_2["failed"] == 0
 
 
 # ── 11. Seeder validation ───────────────────────────────────────────────────
@@ -531,46 +482,116 @@ def test_cv_parse_rejects_scanned_pdf(test_client):
     assert "scanned" in res.json()["detail"].lower()
 
 
-def test_ai_draft_endpoint_returns_validated_shape(test_client, monkeypatch):
+def test_ai_email_endpoint_returns_checked_email(test_client, monkeypatch):
     from app.ai.schemas import DraftedEmail, ParsedCV
 
+    _reset_rate_limiter()
     parsed = ParsedCV(
         full_name="Rana Demo",
+        email="rana@example.com",
         target_roles=["Backend Engineer"],
         skills=["Python", "PostgreSQL"],
-        projects=["Built a booking API"],
+        projects=["Built a booking API used by two faculties"],
     )
     draft = DraftedEmail(
-        subject="Python engineer for Northstar Labs",
-        body="My Python and PostgreSQL work on a booking API fits your backend needs.",
-        matched_skills=["Python", "PostgreSQL"],
+        subject="Junior backend application: Python, Rana Demo",
+        body=(
+            "Most recently, I built a booking API used by two faculties, in Python and PostgreSQL.\n\n"
+            "A junior backend role at {company} is what I'm looking for. The attached CV has the details."
+        ),
+        skills_mentioned=["Python", "PostgreSQL"],
     )
     fake = _FakeAI([draft])
     monkeypatch.setattr("app.ai.pipeline.get_ai_client", lambda: fake)
 
     res = test_client.post(
-        "/api/ai/draft",
-        json={
-            "parsed": parsed.model_dump(),
-            "company_id": 1,
-            "note": "I like your open-source work",
-            "session_id": "test-session",
-        },
+        "/api/ai/email",
+        json={"parsed": parsed.model_dump(), "tone": "warm", "goal": "junior"},
     )
     assert res.status_code == 200, res.text
     data = res.json()
-    assert data["subject"] == draft.subject
-    assert data["body"] == draft.body
-    assert data["matched_skills"] == ["Python", "PostgreSQL"]
+    assert data["source"] == "ai"
+    assert data["body"].startswith("Hello {company} team,")
+    assert data["body"].rstrip().endswith("rana@example.com")
+    assert not [i for i in data["lint"]["issues"] if i["severity"] != "warn"]
+    assert {f["text"] for f in data["facts"]} >= {"Python", "PostgreSQL"}
+    assert "Tone: Warm" in fake.calls[0]
 
 
-# ── 15. AI human-in-the-loop UI ─────────────────────────────────────────────
+def test_lint_endpoint_highlights_slop(test_client):
+    _reset_rate_limiter()
+    body = "Dear {company} team,\n\nI hope this email finds you well. I am passionate about Kubernetes."
+    res = test_client.post(
+        "/api/email/lint",
+        json={"subject": "Application", "body": body,
+              "parsed": {"full_name": "Rana", "skills": ["Python"]}},
+    )
+    assert res.status_code == 200
+    report = res.json()
+    codes = {i["code"] for i in report["issues"]}
+    assert {"generic_opening", "ungrounded_skill"} <= codes
+    k = next(i for i in report["issues"] if i["code"] == "ungrounded_skill")
+    assert body[k["start"]:k["end"]] == "Kubernetes"
+    assert report["score"] < 70
 
-def test_index_exposes_ai_draft_workflow(test_client):
+
+def test_lint_endpoint_rejects_huge_payloads(test_client):
+    _reset_rate_limiter()
+    res = test_client.post("/api/email/lint", json={"subject": "s", "body": "x" * 9000})
+    assert res.status_code == 413
+
+
+def test_campaign_refuses_template_leftovers(test_client):
+    _reset_rate_limiter()
+    res = test_client.post(
+        "/api/campaigns/start",
+        data={"subject": "Application", "body": "Dear [Company Name],\n\nRegards,\n[Your Name]",
+              "mode": "sandbox", "company_ids": "3"},
+    )
+    assert res.status_code == 400
+    assert "[Company Name]" in res.json()["detail"]
+
+
+def test_removed_endpoints_are_gone(test_client):
+    assert test_client.post("/api/preview", json={}).status_code in (404, 405)
+    assert test_client.post("/api/test-email").status_code in (404, 405)
+    assert test_client.post("/api/ai/draft", json={}).status_code in (404, 405)
+
+
+def test_client_ip_ignores_spoofed_forwarded_for():
+    """Only the right-most X-Forwarded-For hop (added by our proxy) counts, so
+    a client cannot dodge rate limits by inventing addresses."""
+    from starlette.requests import Request
+
+    from app.main import get_client_ip
+
+    def make(xff):
+        headers = [(b"x-forwarded-for", xff.encode())] if xff else []
+        return Request({"type": "http", "headers": headers, "client": ("10.0.0.9", 1234)})
+
+    assert get_client_ip(make("6.6.6.6, 203.0.113.7")) == "203.0.113.7"
+    assert get_client_ip(make("203.0.113.7")) == "203.0.113.7"
+    assert get_client_ip(make("")) == "10.0.0.9"
+
+
+# ── 15. UI ──────────────────────────────────────────────────────────────────
+
+def test_index_wires_the_three_step_flow(test_client):
     html = test_client.get("/").text
-    assert 'id="aiPanel"' in html
-    assert "Generate AI Draft" in html
-    assert "ai_drafts" in html
+    for hook in ('data-step="1"', 'data-step="2"', 'data-step="3"', "/static/app.js", "/static/app.css"):
+        assert hook in html, hook
+
+    script = test_client.get("/static/app.js")
+    assert script.status_code == 200
+    for endpoint in ("/api/cv/parse", "/api/ai/email", "/api/email/lint",
+                     "/api/campaigns/start", "/api/oauth/google/status", "/api/sandbox/outbox"):
+        assert endpoint in script.text, endpoint
+    # Untrusted text (CV content, company names) never goes through innerHTML.
+    assert "innerHTML = data" not in script.text
+
+    assert test_client.get("/static/fonts/inter-latin-var.woff2").status_code == 200
+    for page in (html, script.text):
+        assert "I hope this email finds you well" not in page
 
 
 def test_cv_parse_uses_deterministic_mock_without_api_key(test_client, monkeypatch):

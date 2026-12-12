@@ -22,13 +22,22 @@ GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 OAUTH_STATE_COOKIE = "oauth_state"
 OAUTH_STATE_TTL_SECONDS = 600
 
+# Proves which Gmail account *this browser* connected. Sending through a stored
+# OAuth token requires this cookie: knowing someone's address is not enough.
+GMAIL_SESSION_COOKIE = "ojj_gmail"
+
 
 class OAuthFlowError(Exception):
     """Raised when the Google OAuth web flow fails validation or exchange."""
 
 
 def oauth_status_summary(email: str = "") -> dict[str, Any]:
-    """Return OAuth readiness and whether *email* has a stored refresh token."""
+    """Return OAuth readiness and whether *email* has a stored refresh token.
+
+    *email* must come from the signed session cookie, never from a query
+    parameter, so the endpoint cannot be used to probe other people's
+    addresses.
+    """
     enabled = bool(config.GMAIL_OAUTH_ENABLED)
     configured = bool(
         enabled
@@ -100,6 +109,53 @@ def verify_oauth_state(state: str, cookie_state: Optional[str]) -> dict[str, Any
     if int(payload.get("exp", 0)) < int(time.time()):
         raise OAuthFlowError("OAuth login expired. Please try again.")
     return payload
+
+
+def _session_key() -> bytes:
+    secret = str(
+        config.SESSION_SECRET
+        or config.TOKEN_ENCRYPTION_KEY
+        or config.GOOGLE_OAUTH_CLIENT_SECRET
+        or ""
+    )
+    if not secret:
+        raise OAuthNotConfigured("SESSION_SECRET or TOKEN_ENCRYPTION_KEY must be set.")
+    # Domain-separated from the OAuth state key so one token can never be
+    # replayed as the other.
+    return hmac.new(secret.encode("utf-8"), b"openjobjo:gmail-session:v1", hashlib.sha256).digest()
+
+
+def create_gmail_session(email: str, ttl_seconds: Optional[int] = None) -> str:
+    """Signed, expiring token naming the Gmail account this browser connected."""
+    ttl = config.GMAIL_SESSION_TTL_SECONDS if ttl_seconds is None else ttl_seconds
+    payload = {"e": (email or "").strip().lower(), "exp": int(time.time()) + int(ttl)}
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_session_key(), encoded.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{encoded}.{sig}"
+
+
+def read_gmail_session(token: Optional[str]) -> str:
+    """Return the email inside a valid session token, or ``""``."""
+    if not token or "." not in token:
+        return ""
+    try:
+        key = _session_key()
+    except OAuthNotConfigured:
+        return ""
+    encoded, sig = token.rsplit(".", 1)
+    expected = hmac.new(key, encoded.encode("ascii", "ignore"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return ""
+    try:
+        padded = encoded + "=" * (-len(encoded) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return ""
+    if int(payload.get("exp", 0)) < int(time.time()):
+        return ""
+    email = str(payload.get("e") or "")
+    return email if "@" in email else ""
 
 
 def request_is_https(request: Request) -> bool:
@@ -244,11 +300,14 @@ def render_oauth_callback_html(
   <meta charset="utf-8">
   <title>{title}</title>
   <style>
-    body {{ font-family: system-ui, -apple-system, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #faf8f5; color: #1f1e1b; }}
-    .box {{ max-width: 420px; padding: 28px; background: #fff; border: 1px solid #e5e0d8; border-radius: 12px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.06); }}
-    h1 {{ font-size: 18px; margin: 0 0 8px; }}
-    p {{ font-size: 14px; color: #5b574f; margin: 0 0 18px; line-height: 1.5; }}
-    a, button {{ display: inline-block; padding: 9px 16px; border-radius: 8px; border: 1px solid #d5cfc5; background: #1f1e1b; color: #fff; text-decoration: none; font-size: 13px; cursor: pointer; }}
+    @font-face {{ font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("/static/fonts/inter-latin-var.woff2") format("woff2"); }}
+    body {{ font-family: Inter, ui-sans-serif, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f7f9; color: #0d1117; -webkit-font-smoothing: antialiased; }}
+    .box {{ max-width: 400px; margin: 16px; padding: 28px; background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; text-align: center; }}
+    h1 {{ font-size: 18px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 8px; }}
+    p {{ font-size: 14px; color: #3a414c; margin: 0 0 20px; line-height: 1.55; }}
+    a {{ display: inline-block; padding: 10px 16px; border-radius: 8px; background: #1e55d9; color: #fff; text-decoration: none; font-size: 14px; font-weight: 500; }}
+    a:hover {{ background: #1946b6; }}
+    a:focus-visible {{ outline: 2px solid #1e55d9; outline-offset: 2px; }}
   </style>
 </head>
 <body>

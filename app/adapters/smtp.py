@@ -95,6 +95,7 @@ class SmtpGmailAdapter(EmailDeliveryAdapter):
             body=body,
             cv_bytes=cv_bytes,
             cv_filename=cv_filename,
+            sender_name=str((metadata or {}).get("sender_name") or ""),
         )
 
         attempt = 0

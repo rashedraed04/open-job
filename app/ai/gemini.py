@@ -7,6 +7,7 @@ from typing import Optional, Tuple, Type
 from pydantic import BaseModel
 
 from app.ai.schemas import DraftedEmail, ParsedCV
+from app.ai.slop import _TECH_RE
 from app.config import AI_MOCK_MODE, DEMO_MODE, GEMINI_API_KEY, GEMINI_MODEL
 
 logger = logging.getLogger(__name__)
@@ -17,19 +18,30 @@ def _extract_prompt_field(prompt: str, label: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-# Skills commonly seen in the curated company directory. The mock only reports
-# ones that actually appear in the CV text, so it stays grounded.
-_KNOWN_SKILLS = [
-    "Python", "JavaScript", "TypeScript", "React", "Node.js", "Express",
-    "SQL", "PostgreSQL", "MySQL", "MongoDB", "Docker", "Kubernetes", "AWS",
-    "Git", "Java", "Spring Boot", "Flutter", "Dart", "Django", "FastAPI",
-    "Flask", "Machine Learning", "TensorFlow", "PyTorch", "C++", "C#", "Go",
-    "PHP", "Laravel", "Figma", "HTML", "CSS", "Tailwind", "Redis",
-]
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(r"(?<![\w@])(\+?\d[\d\s()-]{7,}\d)(?![\w@])")
+_LINK_RE = re.compile(
+    r"(https?://\S+|(?:www\.)?(?:github\.com|linkedin\.com/in|gitlab\.com)/[\w./-]+)",
+    re.IGNORECASE,
+)
+_VERB_START = re.compile(
+    r"(?i)^(built|developed|designed|created|wrote|led|shipped|implemented|made)\b"
+)
+
+
+def _lower_first(text: str) -> str:
+    if len(text) > 1 and text[0].isupper() and text[1].islower():
+        return text[0].lower() + text[1:]
+    return text
 
 
 class MockGeminiClient:
-    """Deterministic stand-in used when no API key is configured."""
+    """Deterministic stand-in used when no API key is configured.
+
+    It is deliberately simple but honest: it only reports skills, contact
+    details and projects that literally appear in the CV text, and its drafts
+    are written to pass the anti-slop checker.
+    """
 
     is_mock = True
 
@@ -48,45 +60,56 @@ class MockGeminiClient:
 
     @staticmethod
     def _parse_cv(prompt: str) -> ParsedCV:
-        text = prompt.split("CV TEXT:", 1)[-1].strip()
+        text = prompt.split("<<<CV TEXT", 1)[-1].split("CV TEXT>>>", 1)[0].strip()
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         lowered = text.lower()
 
         name = lines[0][:80] if lines else "Demo Candidate"
-        skills = [skill for skill in _KNOWN_SKILLS if skill.lower() in lowered]
+        skills = [term for term, regex in _TECH_RE if regex.search(text)]
         if not skills:
             skills = ["Communication", "Problem Solving", "Teamwork"]
 
         roles = [
             line
-            for line in lines
-            if any(
-                word in line.lower()
-                for word in ("engineer", "developer", "analyst", "designer")
-            )
+            for line in lines[1:]
+            if len(line.split()) <= 6
+            and any(w in line.lower() for w in ("engineer", "developer", "analyst", "designer"))
         ][:3] or ["Software Engineer"]
 
-        projects = [
-            line
-            for line in lines
-            if "project" in line.lower() or "built" in line.lower()
-        ][:3] or ["Portfolio project (see attached CV)"]
+        projects = []
+        for line in lines:
+            cleaned = re.sub(r"(?i)^projects?\s*:\s*", "", line).strip(" -•")
+            if len(cleaned.split()) < 4:
+                continue
+            if "project" in line.lower() or _VERB_START.match(cleaned):
+                projects.append(cleaned)
+        projects = projects[:4]
 
         education = [
             line
             for line in lines
-            if any(
-                word in line.lower()
-                for word in ("university", "bsc", "b.sc", "degree", "college")
-            )
+            if any(w in line.lower() for w in ("university", "bsc", "b.sc", "degree", "college"))
+            and len(line.split()) >= 3
         ][:3]
 
-        links = re.findall(r"https?://\S+", text)[:5]
+        email_match = _EMAIL_RE.search(text)
+        phone_match = _PHONE_RE.search(text)
+        links = [m.group(0).rstrip(".,;") for m in _LINK_RE.finditer(text)][:5]
+
+        if "student" in lowered or "expected" in lowered or "graduating" in lowered:
+            level = "student"
+        elif any(w in lowered for w in ("graduate", "graduated", "bsc", "b.sc")):
+            level = "graduate"
+        else:
+            level = ""
 
         return ParsedCV(
             full_name=name,
+            email=email_match.group(0) if email_match else "",
+            phone=phone_match.group(1).strip() if phone_match else "",
+            level=level,
             target_roles=roles,
-            skills=skills[:8],
+            skills=skills[:15],
             projects=projects,
             education=education,
             links=links,
@@ -95,30 +118,74 @@ class MockGeminiClient:
     @staticmethod
     def _draft_email(prompt: str) -> DraftedEmail:
         name = _extract_prompt_field(prompt, "Candidate") or "Applicant"
-        company = _extract_prompt_field(prompt, "Company") or "your company"
-        role = _extract_prompt_field(prompt, "Target roles").split(",")[0].strip()
-        role = role or "software engineering"
-        skills = [
+        looking = _extract_prompt_field(prompt, "Looking for") or "a junior role"
+        all_skills = [
             s.strip()
-            for s in _extract_prompt_field(prompt, "Matched skills").split(",")
-            if s.strip()
+            for s in _extract_prompt_field(prompt, "Skills").split(",")
+            if s.strip() and s.strip() != "none listed"
         ]
-        project = _extract_prompt_field(prompt, "Relevant project")
+        project = _extract_prompt_field(prompt, "Strongest project").rstrip(". ")
+        if project == "none listed":
+            project = ""
+        # Prefer the skills the project itself names, so the email never claims
+        # a stack the project did not use.
+        in_project = [s for s in all_skills if s.lower() in project.lower()]
+        skills = (in_project + [s for s in all_skills if s not in in_project])[:3]
+        tone_line = _extract_prompt_field(prompt, "Tone").lower()
+        tone = next((t for t in ("concise", "warm", "formal") if tone_line.startswith(t)), "concise")
 
-        skill_text = ", ".join(skills) if skills else "software development"
-        project_text = f" I recently built {project}." if project else ""
+        def join(items):
+            if not items:
+                return "software development"
+            return ", ".join(items[:-1]) + f" and {items[-1]}" if len(items) > 1 else items[0]
 
+        skill_text = join(skills)
+        # Skills the project did not name, so the second sentence adds
+        # information instead of repeating the first.
+        extra = [s for s in all_skills if s not in in_project][:2]
+        if not project:
+            opening = f"Most of my recent work has been in {skill_text}."
+        elif _VERB_START.match(project):
+            opening = f"I {_lower_first(project)}."
+        else:
+            opening = f"My strongest project is {_lower_first(project)}."
+        short_goal = looking.split(" (")[0]
+
+        if tone == "warm":
+            second = ""
+            if project and in_project and extra:
+                second = f" Outside that project I mostly work in {join(extra)}."
+            elif project and not in_project and skills:
+                second = f" Day to day I work in {skill_text}."
+            body = (
+                f"{opening}{second}\n\n"
+                f"I'd like to bring that experience to {{company}} in {short_goal}. "
+                "My CV is attached, and I'm happy to walk you through the code."
+            )
+        elif tone == "formal":
+            second = ""
+            if project and in_project and extra:
+                second = f" My other core skills are {join(extra)}."
+            elif project and not in_project and skills:
+                second = f" My core skills are {skill_text}."
+            body = (
+                f"{opening}{second}\n\n"
+                f"I am applying for {short_goal} at {{company}}. "
+                "My CV is attached for your review."
+            )
+        else:
+            body = (
+                f"{opening}\n\nI'm looking for {short_goal} at {{company}}, "
+                f"working with {skill_text}. My CV is attached."
+            )
+
+        kind = "Internship" if "internship" in looking.lower() else "Junior developer"
+        lead = skills[0] if skills else "software"
         return DraftedEmail(
-            subject=f"{role} — {name}",
-            body=(
-                f"Dear Hiring Team at {company},\n\n"
-                f"I am applying for {role} at {company}. My work with "
-                f"{skill_text} and hands-on delivery experience would let me "
-                f"contribute from the first sprint.{project_text}\n\n"
-                f"My CV is attached with the full details.\n\n"
-                f"Best regards,\n{name}"
-            ),
-            matched_skills=skills[:3],
+            subject=f"{kind} application: {lead}, {name}",
+            body=body,
+            skills_mentioned=skills,
+            project_mentioned=project,
         )
 
 

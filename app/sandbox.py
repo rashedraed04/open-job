@@ -4,24 +4,19 @@ SAMPLE_CV_FILENAME = "OpenJobJo_Sample_CV.pdf"
 DEMO_SENDER_EMAIL = "demo@openjobjo.local"
 DEMO_COMPANY_COUNT = 6
 
-DEMO_PROFILE = {
-    "template_id": "internship",
-    "name": "Layla Haddad",
-    "role": "Junior IT / Frontend Developer",
-    "academic_background": "BSc Computer Science, University of Jordan",
-    "phone": "",
-    "portfolio_url": "",
-    "custom_note": "",
-}
-
+# A fictional, text-based CV. Contact details use reserved example values.
 _SAMPLE_LINES = [
-    ("Layla Haddad", 18, 720),
-    ("Junior Software Engineer", 12, 688),
-    ("Frontend / Full-Stack Developer", 12, 668),
-    ("BSc Computer Science, University of Jordan", 10, 642),
-    ("Amman, Jordan", 10, 624),
-    ("Skills: Python, React, SQL, Git", 10, 600),
-    ("Projects: Built a Flask booking API and a responsive portfolio site.", 10, 582),
+    ("Layla Haddad", 20, 72),
+    ("Backend Developer", 11, 96),
+    ("Computer Science student, University of Jordan. Graduating June 2027.", 10, 114),
+    ("layla.haddad@example.com  |  079 555 0142  |  github.com/laylahaddad", 10, 130),
+    ("SKILLS", 11, 162),
+    ("Python, FastAPI, PostgreSQL, React, Docker, Git", 10, 178),
+    ("PROJECTS", 11, 210),
+    ("Built CampusRide, a ride-sharing API used by 1,200 students, with FastAPI and PostgreSQL.", 10, 226),
+    ("Developed a React booking dashboard that cut library room booking from 10 minutes to 2.", 10, 242),
+    ("EDUCATION", 11, 274),
+    ("BSc Computer Science, University of Jordan, 2023 to 2027, GPA 3.6", 10, 290),
 ]
 
 _SAMPLE_PDF_CACHE = None

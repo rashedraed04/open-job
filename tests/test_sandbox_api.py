@@ -27,6 +27,12 @@ Base.metadata.create_all(sync_engine)
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
 
+EMAIL = {
+    "subject": "Internship application: Python, Layla Haddad",
+    "body": "Dear {company} team,\n\nMost recently, I built a booking API.\n\nThanks,\nLayla Haddad",
+    "sender_name": "Layla Haddad",
+}
+
 
 @asynccontextmanager
 async def lifespan(app: Any):
@@ -52,7 +58,6 @@ def test_client() -> TestClient:
 def _reset_rate_limiter() -> None:
     rate_limiter._active_jobs_per_ip.clear()
     rate_limiter._campaigns.clear()
-    rate_limiter._tests.clear()
     rate_limiter._sandbox_campaigns.clear()
     rate_limiter._active_sandbox_jobs_per_ip.clear()
 
@@ -74,10 +79,8 @@ def test_sandbox_campaign_end_to_end(test_client: TestClient):
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "1,2",
-            "template_id": "internship",
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf"),
@@ -95,10 +98,12 @@ def test_sandbox_campaign_end_to_end(test_client: TestClient):
     outbox = test_client.get(f"/api/sandbox/outbox?job_id={job_id}").json()
     items = outbox.get("items") or []
     assert len(items) == 2
-    assert items[0]["cv_filename"] == "cv.pdf"
+    # Attachments are renamed after the applicant, not the upload's filename.
+    assert items[0]["cv_filename"] == "Layla_Haddad_CV.pdf"
     assert items[0]["cv_size_bytes"] > 0
     assert items[0]["mime_valid"] is True
-    assert "Layla" in items[0]["body"]
+    assert items[0]["body"].startswith("Dear Northstar Labs team,")
+    assert items[1]["body"].startswith("Dear Cedar Byte team,")
 
 
 def test_sandbox_writes_no_live_delivery_logs(test_client: TestClient):
@@ -108,10 +113,8 @@ def test_sandbox_writes_no_live_delivery_logs(test_client: TestClient):
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "1",
-            "template_id": "internship",
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf"),
@@ -138,6 +141,8 @@ def test_sandbox_outbox_scoped_and_capped(test_client: TestClient):
 
     missing = test_client.get("/api/sandbox/outbox?job_id=missing-job-id").json()
     assert missing["items"] == []
+    # Without a job id the endpoint used to list every visitor's demo emails.
+    assert test_client.get("/api/sandbox/outbox").status_code == 400
 
     with sync_session_factory() as session:
         from datetime import datetime, timezone
@@ -160,22 +165,25 @@ def test_sandbox_outbox_scoped_and_capped(test_client: TestClient):
             )
         session.commit()
 
-    capped = test_client.get("/api/sandbox/outbox?job_id=cap-job").json()["items"]
-    assert len(capped) == 200
-    assert capped[0]["subject"] == "Subject 204"
+    scoped = test_client.get("/api/sandbox/outbox?job_id=cap-job").json()["items"]
+    assert len(scoped) == 205
+    assert {item["job_id"] for item in scoped} == {"cap-job"}
 
 
-def test_sandbox_rate_limit_and_cancel(test_client: TestClient):
+def test_sandbox_rate_limit_and_undo(test_client: TestClient, monkeypatch):
+    """A run sits in its undo window; a second run is refused; Undo cancels it
+    before anything reaches the outbox."""
+    import app.main as main
+
+    monkeypatch.setattr(main, "UNDO_WINDOW_SECONDS", 5.0)
     _reset_rate_limiter()
 
     first = test_client.post(
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "1",
-            "template_id": "internship",
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf"),
@@ -188,10 +196,8 @@ def test_sandbox_rate_limit_and_cancel(test_client: TestClient):
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "1",
-            "template_id": "internship",
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf"),
@@ -199,20 +205,23 @@ def test_sandbox_rate_limit_and_cancel(test_client: TestClient):
     )
     assert second.status_code == 429, second.text
 
+    assert first.json()["undo_seconds"] == 5.0
     cancel = test_client.post(f"/api/campaigns/{job_id}/cancel")
     assert cancel.status_code == 200
 
     status = _wait_for_terminal(test_client, job_id)
     assert status["status"] == "cancelled"
+    assert status["error_message"] == "Cancelled before any email was sent."
+    assert status["sent"] == 0
+    assert test_client.get(f"/api/sandbox/outbox?job_id={job_id}").json()["items"] == []
+    monkeypatch.setattr(main, "UNDO_WINDOW_SECONDS", 0.0)
 
     third = test_client.post(
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "1",
-            "template_id": "internship",
         },
         files={
             "cv_file": ("cv.pdf", VALID_PDF, "application/pdf"),

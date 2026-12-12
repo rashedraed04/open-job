@@ -42,6 +42,12 @@ Base.metadata.create_all(sync_engine)
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
 
+EMAIL = {
+    "subject": "Internship application: Python, Layla Haddad",
+    "body": "Dear {company} team,\n\nMost recently, I built a booking API.\n\nThanks,\nLayla Haddad",
+    "sender_name": "Layla Haddad",
+}
+
 
 @asynccontextmanager
 async def lifespan(app: Any):
@@ -65,7 +71,6 @@ def _reset_rate_limiter() -> None:
     rate_limiter._uploads.clear()
     rate_limiter._active_jobs_per_ip.clear()
     rate_limiter._campaigns.clear()
-    rate_limiter._tests.clear()
     rate_limiter._sandbox_campaigns.clear()
     rate_limiter._active_sandbox_jobs_per_ip.clear()
     rate_limiter._ai.clear()
@@ -225,68 +230,30 @@ def test_upload_rate_limit_returns_429(test_client: TestClient, monkeypatch):
 # ── AI drafting with a custom company ───────────────────────────────────────
 
 
-class _FakeAI:
-    def __init__(self, responses):
-        self.responses = list(responses)
-        self.calls = []
-
-    def generate(self, prompt, schema, system_instruction=None):
-        self.calls.append(prompt)
-        item = self.responses.pop(0)
-        return item, 11
-
-
-def test_ai_draft_accepts_custom_company(test_client: TestClient, monkeypatch):
-    from app.ai.schemas import DraftedEmail, ParsedCV
-
-    parsed = ParsedCV(
-        full_name="Rana Demo",
-        target_roles=["Backend Engineer"],
-        skills=["Python", "PostgreSQL"],
-        projects=["Built a booking API"],
-    )
-    draft = DraftedEmail(
-        subject="Python engineer for Acme Custom",
-        body="My Python work fits your backend needs.",
-        matched_skills=["Python"],
-    )
-    fake = _FakeAI([draft])
-    monkeypatch.setattr("app.ai.pipeline.get_ai_client", lambda: fake)
-
+def test_custom_company_name_fills_the_placeholder(test_client: TestClient):
+    """The one reviewed email is personalised per uploaded company, and a draft
+    can never be routed to the wrong recipient: there is no per-company draft."""
     _reset_rate_limiter()
     response = test_client.post(
-        "/api/ai/draft",
-        json={
-            "parsed": parsed.model_dump(),
-            "custom_company": {
-                "name": "Acme Custom",
-                "email": "hello@acmecustom.example",
-                "tech_stack": ["Python", "Django"],
-                "city": "Amman",
-            },
-            "note": "I admire your work",
-            "session_id": "custom-company-session",
+        "/api/campaigns/start",
+        data={
+            "mode": "sandbox",
+            **EMAIL,
+            "custom_companies": json.dumps([
+                _custom_payload("Acme Custom", "hello@acmecustom.example"),
+                _custom_payload("Beta Custom", "hello@betacustom.example"),
+            ]),
         },
+        files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
     )
-
     assert response.status_code == 200, response.text
-    assert response.json()["subject"] == draft.subject
-    assert "Acme Custom" in fake.calls[0]
-    assert "hello@acmecustom.example" in fake.calls[0]
+    job_id = response.json()["job_id"]
+    assert _wait_for_terminal(test_client, job_id)["status"] == "completed"
 
-
-def test_ai_draft_rejects_missing_company_source(test_client: TestClient):
-    from app.ai.schemas import ParsedCV
-
-    _reset_rate_limiter()
-    response = test_client.post(
-        "/api/ai/draft",
-        json={
-            "parsed": ParsedCV(full_name="Rana Demo").model_dump(),
-            "session_id": "missing-company-session",
-        },
-    )
-    assert response.status_code == 400, response.text
+    items = test_client.get(f"/api/sandbox/outbox?job_id={job_id}").json()["items"]
+    bodies = {item["recipient_email"]: item["body"] for item in items}
+    assert bodies["hello@acmecustom.example"].startswith("Dear Acme Custom team,")
+    assert bodies["hello@betacustom.example"].startswith("Dear Beta Custom team,")
 
 
 # ── Campaigns with custom companies ─────────────────────────────────────────
@@ -311,15 +278,13 @@ def test_sandbox_campaign_with_custom_companies(test_client: TestClient):
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "custom_companies": json.dumps(
                 [
                     _custom_payload("Session One", "hr@sessionone.example"),
                     _custom_payload("Session Two", "hr@sessiontwo.example"),
                 ]
             ),
-            "template_id": "internship",
         },
         files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
     )
@@ -355,13 +320,11 @@ def test_sandbox_campaign_merges_db_and_custom_companies(test_client: TestClient
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "company_ids": "10",
             "custom_companies": json.dumps(
                 [_custom_payload("Merged Custom", "hr@mergedcustom.example")]
             ),
-            "template_id": "internship",
         },
         files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
     )
@@ -389,12 +352,10 @@ def test_campaign_filters_suppressed_custom_companies(test_client: TestClient):
         "/api/campaigns/start",
         data={
             "mode": "sandbox",
-            "name": "Layla Haddad",
-            "role": "Junior IT",
+            **EMAIL,
             "custom_companies": json.dumps(
                 [_custom_payload("Blocked Campaign", "blocked@campaign.example")]
             ),
-            "template_id": "internship",
         },
         files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
     )
@@ -425,19 +386,12 @@ def test_worker_rechecks_suppression_for_custom_company():
     job = CampaignJob("custom-worker", "127.0.0.1", 1, mode="sandbox")
 
     run_campaign_worker(
-        job,
-        "demo@openjobjo.local",
-        adapter,
-        {
-            "template_id": "internship",
-            "name": "Layla",
-            "role": "IT",
-            "academic_background": "",
-            "phone": "",
-            "portfolio_url": "",
-            "custom_note": "",
-        },
-        [
+        job=job,
+        sender_email="demo@openjobjo.local",
+        adapter=adapter,
+        subject=EMAIL["subject"],
+        body=EMAIL["body"],
+        companies=[
             Company(
                 -1,
                 "Late Suppressed",
@@ -445,10 +399,11 @@ def test_worker_rechecks_suppression_for_custom_company():
                 is_custom=True,
             )
         ],
-        b"%PDF-1.4 x",
-        "cv.pdf",
+        cv_bytes=b"%PDF-1.4 x",
+        cv_filename="cv.pdf",
+        sleep=lambda s: None,
     )
 
     assert adapter.calls == [], "A custom recipient suppressed before dispatch must be skipped"
     assert job.status == JobStatus.completed
-    assert job.failed == 1
+    assert job.skipped == 1 and job.failed == 0

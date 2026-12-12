@@ -54,6 +54,7 @@ class SandboxAdapter(EmailDeliveryAdapter):
             body=body,
             cv_bytes=cv_bytes,
             cv_filename=cv_filename,
+            sender_name=str((metadata or {}).get("sender_name") or ""),
         )
         valid, error = validate_message(message, len(cv_bytes))
 

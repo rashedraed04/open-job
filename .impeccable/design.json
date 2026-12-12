@@ -1,0 +1,596 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T20:46:05+00:00",
+  "title": "Design System: OpenJobJo",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f6f7f9",
+        "cssVar": "--bg",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "#ffffff",
+        "cssVar": "--panel",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "Subtle",
+        "canonical": "#f9fafb",
+        "cssVar": "--subtle",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414243",
+          "#606162",
+          "#818283",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#edeeef"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#eef0f3",
+        "cssVar": "--well",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242527",
+          "#404244",
+          "#606164",
+          "#818285",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeff2"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e3e6ea",
+        "cssVar": "--line",
+        "tonalRamp": [
+          "#090b0e",
+          "#232528",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a2a5a9",
+          "#c6c9cd",
+          "#eceff3"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#cdd2d9",
+        "cssVar": "--line-strong",
+        "tonalRamp": [
+          "#080b10",
+          "#22252b",
+          "#3e4248",
+          "#5d6268",
+          "#7e8389",
+          "#a1a5ac",
+          "#c5cad0",
+          "#eaeff6"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0d1117",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#080b11",
+          "#21252c",
+          "#3d424a",
+          "#5c6269",
+          "#7d838b",
+          "#a0a5ae",
+          "#c4cad2",
+          "#e9eff8"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#3a414c",
+        "cssVar": "--ink-2",
+        "tonalRamp": [
+          "#090b0e",
+          "#21252b",
+          "#3c424c",
+          "#5a626e",
+          "#7b838f",
+          "#9ea6b1",
+          "#c4c9d2",
+          "#ebeff4"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#5b6270",
+        "cssVar": "--ink-3",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252c",
+          "#3c424d",
+          "#5a616f",
+          "#7b8291",
+          "#9ea5b3",
+          "#c4c9d3",
+          "#ebeef4"
+        ]
+      },
+      "placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder Grey",
+        "canonical": "#6b7280",
+        "cssVar": "--placeholder",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252c",
+          "#3d424d",
+          "#5b616f",
+          "#7b8291",
+          "#9fa5b2",
+          "#c4c9d3",
+          "#eceef4"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Checkout Blue",
+        "canonical": "#1e55d9",
+        "cssVar": "--accent",
+        "tonalRamp": [
+          "#00062a",
+          "#021b62",
+          "#0732a1",
+          "#1b52d6",
+          "#3c77fe",
+          "#679fff",
+          "#9dc8ff",
+          "#d4efff"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Checkout Blue Pressed",
+        "canonical": "#1946b6",
+        "cssVar": "--accent-hover",
+        "tonalRamp": [
+          "#010726",
+          "#061e5b",
+          "#123795",
+          "#2756c8",
+          "#477aef",
+          "#70a1ff",
+          "#a3c9ff",
+          "#d8efff"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "canonical": "#edf2fe",
+        "cssVar": "--accent-soft",
+        "tonalRamp": [
+          "#080b12",
+          "#21252e",
+          "#3e424b",
+          "#5d616b",
+          "#7e828d",
+          "#a0a5b0",
+          "#c4c9d5",
+          "#e9eefa"
+        ]
+      },
+      "accent-line": {
+        "role": "primary",
+        "displayName": "Blue Hairline",
+        "canonical": "#b9ccf7",
+        "cssVar": "--accent-line",
+        "tonalRamp": [
+          "#070b15",
+          "#1c2438",
+          "#344160",
+          "#506086",
+          "#7182a9",
+          "#95a5c9",
+          "#bdc9e4",
+          "#e7efff"
+        ]
+      },
+      "ok": {
+        "role": "semantic",
+        "displayName": "Sent Green",
+        "canonical": "#137a3a",
+        "cssVar": "--ok",
+        "tonalRamp": [
+          "#001002",
+          "#002f0d",
+          "#00521d",
+          "#087535",
+          "#3b9856",
+          "#6db97e",
+          "#a3d9ae",
+          "#d9f8de"
+        ]
+      },
+      "ok-soft": {
+        "role": "semantic",
+        "displayName": "Green Wash",
+        "canonical": "#ecf8f0",
+        "cssVar": "--ok-soft",
+        "tonalRamp": [
+          "#060d08",
+          "#1f2822",
+          "#3b453e",
+          "#5a645d",
+          "#7b857e",
+          "#9da8a1",
+          "#c1cdc5",
+          "#e6f2ea"
+        ]
+      },
+      "warn": {
+        "role": "semantic",
+        "displayName": "Fix Amber",
+        "canonical": "#8f5400",
+        "cssVar": "--warn",
+        "tonalRamp": [
+          "#160700",
+          "#3b1c00",
+          "#643400",
+          "#8c5100",
+          "#b0732f",
+          "#d09861",
+          "#e9c19a",
+          "#ffead3"
+        ]
+      },
+      "warn-soft": {
+        "role": "semantic",
+        "displayName": "Amber Wash",
+        "canonical": "#fff6e0",
+        "cssVar": "--warn-soft",
+        "tonalRamp": [
+          "#0d0b06",
+          "#29251b",
+          "#484132",
+          "#68614e",
+          "#8a826e",
+          "#aca493",
+          "#cec9bc",
+          "#f1eee6"
+        ]
+      },
+      "warn-mark": {
+        "role": "semantic",
+        "displayName": "Amber Highlighter",
+        "canonical": "#fde8b4",
+        "cssVar": "--warn-mark",
+        "tonalRamp": [
+          "#100a01",
+          "#2e2409",
+          "#4f4017",
+          "#725f2f",
+          "#948050",
+          "#b5a479",
+          "#d5c8aa",
+          "#f5eedc"
+        ]
+      },
+      "bad": {
+        "role": "semantic",
+        "displayName": "Block Red",
+        "canonical": "#b42318",
+        "cssVar": "--bad",
+        "tonalRamp": [
+          "#200000",
+          "#4e0000",
+          "#820000",
+          "#b12015",
+          "#da4a3b",
+          "#f87a68",
+          "#ffad9e",
+          "#ffdfd5"
+        ]
+      },
+      "bad-soft": {
+        "role": "semantic",
+        "displayName": "Red Wash",
+        "canonical": "#fef0ee",
+        "cssVar": "--bad-soft",
+        "tonalRamp": [
+          "#110908",
+          "#2c2221",
+          "#4a3f3e",
+          "#6a5e5c",
+          "#8b7f7d",
+          "#afa2a0",
+          "#d3c6c4",
+          "#f9ebe9"
+        ]
+      },
+      "bad-mark": {
+        "role": "semantic",
+        "displayName": "Red Highlighter",
+        "canonical": "#fbd7d2",
+        "cssVar": "--bad-mark",
+        "tonalRamp": [
+          "#110908",
+          "#30201e",
+          "#533b38",
+          "#775955",
+          "#9a7975",
+          "#bb9d99",
+          "#d9c3c0",
+          "#f8ebe9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One H1 per step panel; 22px under 640px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Send-run heading; dialog heading at 17px in the same voice."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "H2s inside panels and the checker rail."
+      },
+      "email": {
+        "displayName": "Email",
+        "purpose": "Editor and mail preview body, capped at 76ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Controls, buttons, general copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, hints, alerts, toolbar and meta lines."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "List emails, timestamps, statuses and CV-source lines; tabular numerals."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog-lift",
+        "value": "0 24px 48px -12px rgba(13,17,23,0.22), 0 4px 12px rgba(13,17,23,0.08)",
+        "purpose": "The modal sheet only; the system's single elevation."
+      },
+      {
+        "name": "dialog-backdrop",
+        "value": "rgba(13,17,23,0.36)",
+        "purpose": "Backdrop behind the dialog."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(30,85,217,0.2)",
+        "purpose": "Focus ring (--ring) on inputs, editor, buttons, drop zone and segmented options. Not elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Ease-out curve (--ease) for every transition and arrival."
+      },
+      {
+        "name": "control",
+        "value": "120ms",
+        "purpose": "Colour, border and ring changes on buttons, inputs, segments."
+      },
+      {
+        "name": "t",
+        "value": "180ms",
+        "purpose": "Token --t: stepper, drop zone, disclosure chevron, editor dimming."
+      },
+      {
+        "name": "arrival",
+        "value": "200ms",
+        "purpose": "Step view (4px rise + fade), log row resolve (2px), dialog (6px rise, 0.99 scale), meter fill."
+      },
+      {
+        "name": "progress",
+        "value": "300ms",
+        "purpose": "Send progress bar width."
+      },
+      {
+        "name": "undo-drain",
+        "value": "linear, duration = undo window (10s)",
+        "purpose": "3px Ink bar draining scaleX 1 to 0 under the undo box."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All animation and transition collapse to instant; drain bar hidden; spinners static."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "960px",
+        "purpose": "Review rail and Send summary column stack under the main column."
+      },
+      {
+        "name": "compact",
+        "value": "640px",
+        "purpose": "Panel inset 18px, full-width primary action, step labels except current hidden, 16px input text."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one forward action per panel, bottom-right of the footer.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Write my email <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border: 1px solid transparent; border-radius: var(--r-control, 8px); font-size: 15px; font-weight: 500; line-height: 1; cursor: pointer; transition: background-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)), border-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .ds-btn-primary { background: var(--accent, #1e55d9); color: #fff; } .ds-btn-primary:hover { background: var(--accent-hover, #1946b6); } .ds-btn:focus-visible { outline: none; border-color: var(--accent, #1e55d9); box-shadow: 0 0 0 3px rgba(30,85,217,0.2); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral actions such as Replace and Rewrite.",
+      "html": "<button class=\"ds-btn-secondary\">Replace</button>",
+      "css": ".ds-btn-secondary { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); height: 36px; padding: 0 14px; border: 1px solid var(--line-strong, #cdd2d9); border-radius: var(--r-control, 8px); background: var(--panel, #fff); color: var(--ink, #0d1117); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)), border-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .ds-btn-secondary:hover { background: var(--subtle, #f9fafb); border-color: #b8bec7; } .ds-btn-secondary:focus-visible { outline: none; border-color: var(--accent, #1e55d9); box-shadow: 0 0 0 3px rgba(30,85,217,0.2); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Back and top-bar actions.",
+      "html": "<button class=\"ds-btn-ghost\">Back</button>",
+      "css": ".ds-btn-ghost { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: var(--r-control, 8px); background: transparent; color: var(--ink-2, #3a414c); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)), color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .ds-btn-ghost:hover { background: var(--well, #eef0f3); color: var(--ink, #0d1117); } .ds-btn-ghost:focus-visible { outline: none; border-color: var(--accent, #1e55d9); box-shadow: 0 0 0 3px rgba(30,85,217,0.2); }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Stop sending; the only destructive action.",
+      "html": "<button class=\"ds-btn-danger\">Stop sending</button>",
+      "css": ".ds-btn-danger { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); height: 36px; padding: 0 14px; border: 1px solid #e9b9b3; border-radius: var(--r-control, 8px); background: var(--panel, #fff); color: var(--bad, #b42318); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .ds-btn-danger:hover { background: var(--bad-soft, #fef0ee); } .ds-btn-danger:focus-visible { outline: none; border-color: var(--accent, #1e55d9); box-shadow: 0 0 0 3px rgba(30,85,217,0.2); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled input with hint; blue border and ring on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Role you want</span><input class=\"ds-input\" placeholder=\"For example: Backend Developer\"><span class=\"ds-hint\">Only these count as yours.</span></label>",
+      "css": ".ds-field { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); display: grid; gap: 6px; max-width: 320px; } .ds-label { font-size: 13px; font-weight: 500; color: var(--ink-2, #3a414c); } .ds-hint { font-size: 13px; color: var(--ink-3, #5b6270); } .ds-input { font: inherit; font-size: 14px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--line-strong, #cdd2d9); border-radius: var(--r-control, 8px); background: var(--panel, #fff); color: var(--ink, #0d1117); caret-color: var(--accent, #1e55d9); transition: border-color 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)), box-shadow 120ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .ds-input::placeholder { color: var(--placeholder, #6b7280); } .ds-input:hover { border-color: #b8bec7; } .ds-input:focus { outline: none; border-color: var(--accent, #1e55d9); box-shadow: 0 0 0 3px rgba(30,85,217,0.2); }"
+    },
+    {
+      "name": "Stepper",
+      "kind": "nav",
+      "refersTo": "stepper",
+      "description": "Three numbered steps; ink when done, blue when current.",
+      "html": "<ol class=\"ds-stepper\"><li class=\"is-done\"><span class=\"ds-num\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12.5 4.5 4.5L19 7.5\"/></svg></span>Upload CV</li><li class=\"is-current\"><span class=\"ds-num\">2</span>Review email</li><li><span class=\"ds-num\">3</span>Send</li></ol>",
+      "css": ".ds-stepper { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); display: flex; gap: 12px; align-items: center; list-style: none; margin: 0; padding: 0; font-size: 14px; font-weight: 500; color: var(--ink-3, #5b6270); } .ds-stepper li { display: flex; align-items: center; gap: 10px; flex: 1; } .ds-stepper li:last-child { flex: 0 0 auto; } .ds-stepper li:not(:last-child)::after { content: \"\"; flex: 1; min-width: 12px; height: 1px; background: var(--line-strong, #cdd2d9); } .ds-stepper li.is-done::after { background: var(--ink, #0d1117); } .ds-num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-strong, #cdd2d9); background: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background 180ms var(--ease, cubic-bezier(0.16,1,0.3,1)); } .is-done { color: var(--ink-2, #3a414c); } .is-done .ds-num { background: var(--ink, #0d1117); border-color: var(--ink, #0d1117); color: #fff; } .is-current { color: var(--ink, #0d1117); } .is-current .ds-num { background: var(--accent, #1e55d9); border-color: var(--accent, #1e55d9); color: #fff; }"
+    },
+    {
+      "name": "Verdict Badge",
+      "kind": "chip",
+      "refersTo": "verdict-bad",
+      "description": "Checker headline state in a semantic wash.",
+      "html": "<span class=\"ds-verdict is-bad\">1 must fix</span> <span class=\"ds-verdict is-warn\">3 to fix</span> <span class=\"ds-verdict is-ok\">Ready to send</span>",
+      "css": ".ds-verdict { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; } .ds-verdict.is-bad { background: var(--bad-soft, #fef0ee); color: var(--bad, #b42318); } .ds-verdict.is-warn { background: var(--warn-soft, #fff6e0); color: var(--warn, #8f5400); } .ds-verdict.is-ok { background: var(--ok-soft, #ecf8f0); color: var(--ok, #137a3a); }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Step container: hairline border, 12px radius, 32px inset, footer behind a divider.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-panel-head\"><h1>Upload your CV</h1><p>You can change every word before anything is sent.</p></div><div class=\"ds-panel-foot\"><a href=\"#\">Use a sample CV instead</a><button>Write my email</button></div></section>",
+      "css": ".ds-panel { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); background: var(--panel, #fff); border: 1px solid var(--line, #e3e6ea); border-radius: var(--r-panel, 12px); color: var(--ink, #0d1117); max-width: 560px; } .ds-panel-head { padding: 28px 32px 24px; } .ds-panel-head h1 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; } .ds-panel-head p { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-2, #3a414c); } .ds-panel-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; border-top: 1px solid var(--line, #e3e6ea); } .ds-panel-foot a { color: var(--accent, #1e55d9); font-weight: 500; font-size: 14px; text-decoration: underline; text-decoration-color: var(--accent-line, #b9ccf7); text-underline-offset: 3px; } .ds-panel-foot a:hover { text-decoration-color: currentColor; } .ds-panel-foot button { font: inherit; height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent, #1e55d9); color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; } .ds-panel-foot button:hover { background: var(--accent-hover, #1946b6); }"
+    },
+    {
+      "name": "Checker Marks",
+      "kind": "custom",
+      "refersTo": "company-token",
+      "description": "Live highlight vocabulary in the composer: must fix, fix, consider, and the company slot.",
+      "html": "<p class=\"ds-marks\">Dear <mark class=\"m-company\">{company}</mark> team, <mark class=\"m-error\">I hope this email finds you well.</mark> I am <mark class=\"m-warn\">leveraging</mark> FastAPI. <mark class=\"m-block\">[Your Name]</mark></p>",
+      "css": ".ds-marks { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); font-size: 15px; line-height: 1.65; color: var(--ink, #0d1117); max-width: 60ch; } .ds-marks mark { color: inherit; border-radius: 3px; padding: 1px 0; } .ds-marks .m-block { background: var(--bad-mark, #fbd7d2); box-shadow: inset 0 -2px 0 rgba(180,35,24,0.75); } .ds-marks .m-error { background: var(--warn-mark, #fde8b4); box-shadow: inset 0 -2px 0 rgba(143,84,0,0.7); } .ds-marks .m-warn { background: transparent; text-decoration: underline dotted rgba(143,84,0,0.8); text-decoration-thickness: 2px; text-underline-offset: 4px; } .ds-marks .m-company { background: var(--accent-soft, #edf2fe); box-shadow: inset 0 0 0 1px var(--accent-line, #b9ccf7); }"
+    },
+    {
+      "name": "Send Log",
+      "kind": "custom",
+      "refersTo": "log-row",
+      "description": "Deploy-log rows that resolve one by one, with tabular status times.",
+      "html": "<div class=\"ds-log\"><div class=\"ds-row is-sent\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8.3 12.3 2.6 2.6 5-5.2\"/></svg><div><b>Northstar Labs</b><small>hello@northstarlabs.example</small></div><span>Sent · 0:01</span></div><div class=\"ds-row is-active\"><span class=\"ds-spin\"></span><div><b>Atlas Forge</b><small>jobs@atlasforge.example</small></div><span>Sending…</span></div><div class=\"ds-row\"><span class=\"ds-dot\"></span><div><b>Pixel Nomad</b><small>work@pixelnomad.example</small></div><span>Waiting</span></div></div>",
+      "css": ".ds-log { font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); border: 1px solid var(--line, #e3e6ea); border-radius: 10px; overflow: hidden; font-size: 13.5px; max-width: 560px; } .ds-row { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--panel, #fff); color: #aab1bb; animation: ds-row-in 200ms var(--ease, cubic-bezier(0.16,1,0.3,1)) both; } .ds-row + .ds-row { border-top: 1px solid var(--line, #e3e6ea); } .ds-row b { display: block; font-weight: 500; color: var(--ink, #0d1117); } .ds-row small { font-size: 12.5px; color: var(--ink-3, #5b6270); } .ds-row > span:last-child { font-size: 12.5px; color: var(--ink-3, #5b6270); font-variant-numeric: tabular-nums; } .ds-row.is-sent { color: var(--ok, #137a3a); } .ds-row.is-active { background: var(--subtle, #f9fafb); color: var(--ink, #0d1117); } .ds-row.is-active > span:last-child { color: var(--ink, #0d1117); font-weight: 500; } .ds-dot { width: 8px; height: 8px; margin: auto; border-radius: 50%; border: 1.5px solid currentColor; } .ds-spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ds-spin 700ms linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } } @keyframes ds-row-in { from { opacity: .4; transform: translateY(-2px); } } @media (prefers-reduced-motion: reduce) { .ds-row, .ds-spin { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Checkout Desk",
+    "overview": "A quiet, exact work surface in the lineage of payment checkouts and deploy dashboards: near-white ground, white panels drawn with one hairline, near-black ink, and a single blue that only ever means \"act here\" or \"this is where you are\". Nothing on the page is decorative. The email being written is the centrepiece, and every other element (stepper, checker, recipient list, send log) exists to make that one email trustworthy before it leaves.\n\nDensity is moderate and form-like: one centred 1088px column, a three-step stepper, one panel per step, and on the review step a sticky 320px checker rail beside the composer. Colour beyond the neutrals is semantic, not expressive. Green, amber and red say only \"passed / sent\", \"fix or consider\", and \"blocking / failed\". Depth comes from borders and tonal fills; the only shadow in the system belongs to the modal dialog.\n\nMotion is short and functional: views and log rows arrive with a 4px rise and fade over 200ms, controls change colour in 120ms, and the undo window is a draining ink bar. Under reduced motion all of it collapses to instant state changes and the drain bar disappears.",
+    "keyCharacteristics": [
+      "One blue accent, reserved for primary actions, focus, selection, links, current step and the `{company}` token.",
+      "Semantic green / amber / red only for check results and delivery state.",
+      "Hairline borders and tonal fills instead of shadows; shadow only on the dialog.",
+      "Inter variable, self-hosted, strict 12.5–24px scale; tabular numerals for counts and times.",
+      "8px controls, 12px panels, one 32px panel inset (18px under 640px).",
+      "The live checker marks phrases in the email as you type."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Blue means \"act here\", \"you are here\" or \"this is the company slot\". It never decorates, never fills a progress bar, never tints a heading.",
+        "section": "colors"
+      },
+      {
+        "name": "The Traffic Light Is Data Rule",
+        "body": "Green, amber and red appear only when a check result or a delivery state is being reported. Red is for blocking findings and failed sends; amber for fixes and suggestions; green for pass and sent. A brand moment in red or green is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Count Rule",
+        "body": "Every count, score, word total, step number, elapsed time and log timestamp uses tabular numerals so live updates never jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Display Rule",
+        "body": "Nothing exceeds 24px. Hierarchy comes from weight (400 / 500 / 600 / 650) and tone, not size jumps.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only The Dialog Floats Rule",
+        "body": "No panel, card, menu or button carries a drop shadow. If something needs to sit above the page it is a dialog; otherwise it is a bordered surface.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the accent to primary actions, focus, selection, links, the current step and the `{company}` token.",
+      "**Do** use red only for blocking findings and failed deliveries, amber for fixes and suggestions, green for pass and sent.",
+      "**Do** separate surfaces with a 1px Hairline and tonal fills; reserve shadow for the dialog.",
+      "**Do** use 8px radius on controls and 12px on panels, with 10px for containers nested in a panel.",
+      "**Do** keep one 32px panel inset (18px under 640px) and put the single primary action at the panel's bottom-right.",
+      "**Do** set every count, score and time in tabular numerals.",
+      "**Do** animate with 120ms colour changes and 180–200ms rise-and-fade arrivals on cubic-bezier(0.16, 1, 0.3, 1), and remove all motion (including the drain bar) under reduced motion.",
+      "**Do** draw icons as 16px inline SVG outlines at 1.6 stroke."
+    ],
+    "donts": [
+      "**Don't** use blue for progress fills, headings or decoration; progress and the undo drain are Ink.",
+      "**Don't** put green, amber or red on anything that is not reporting a check or delivery state.",
+      "**Don't** add drop shadows to panels, cards, menus or buttons.",
+      "**Don't** set type above 24px or introduce a second typeface.",
+      "**Don't** use gradients, emoji icons, or marketing-style hero blocks.",
+      "**Don't** add section labels above headings; the only uppercase small text is the checker's inline severity tag."
+    ]
+  }
+}
