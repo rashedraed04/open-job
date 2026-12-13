@@ -6,6 +6,19 @@
   <title>OpenJobJo · Turn your CV into one honest application email</title>
   <meta name="description" content="Upload your CV, review one checked application email, and send it from your own Gmail to Jordanian tech companies.">
   <meta name="theme-color" content="#ffffff">
+  <script>
+    /* Set the theme before first paint so dark mode never flashes white.
+       A saved choice wins; otherwise follow the system setting. */
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ojj-theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#161a21" : "#ffffff";
+    })();
+  </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d1117'/%3E%3Cpath d='M6.5 8.25h11v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='m6.9 8.7 5.1 3.9 5.1-3.9' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" href="/static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css?v=__ASSET_VERSION__">
@@ -29,6 +42,8 @@
   <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20.5 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
 </svg>
 
@@ -40,6 +55,10 @@
     </a>
     <div class="topbar-actions">
       <button class="btn btn-ghost try-sample" id="topSample" type="button">Try with sample CV</button>
+      <button class="btn btn-ghost theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
       <button class="gmail-pill" id="gmailPill" type="button" aria-describedby="gmailPillText">
         <i class="dot" aria-hidden="true"></i><span id="gmailPillText">Gmail not connected</span>
       </button>
@@ -392,27 +411,7 @@
 
 <footer class="footer">
   <span>OpenJobJo</span>
-  <span class="spacer"></span>
-  <button class="link link-quiet" id="optOutOpen" type="button">Company? Stop emails from OpenJobJo</button>
 </footer>
-
-<dialog class="sheet" id="optOutDialog" aria-labelledby="optOutTitle">
-  <form id="optOutForm" novalidate>
-    <div class="sheet-head">
-      <h2 id="optOutTitle">Stop emails to your address</h2>
-      <p class="hint" style="margin-top:4px">No one using OpenJobJo will be able to email this address again.</p>
-    </div>
-    <div class="sheet-body">
-      <div class="field"><label for="optOutEmail">Email address</label><input class="input" id="optOutEmail" type="email" required maxlength="160" autocomplete="email"></div>
-      <div class="field"><label for="optOutReason">Reason <span class="hint">(optional)</span></label><input class="input" id="optOutReason" maxlength="200"></div>
-      <div class="alert" id="optOutMsg" role="status" hidden></div>
-    </div>
-    <div class="sheet-foot">
-      <button class="btn btn-ghost" type="button" id="optOutCancel">Cancel</button>
-      <button class="btn btn-primary" type="submit" id="optOutSubmit">Stop emails</button>
-    </div>
-  </form>
-</dialog>
 
 <div class="sr-only" aria-live="polite" id="announcer"></div>
 <script src="/static/app.js?v=__ASSET_VERSION__" defer></script>

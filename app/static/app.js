@@ -1427,44 +1427,52 @@
     } catch { /* the outbox is a convenience; the log already shows the result */ }
   }
 
-  // ── Opt-out dialog ────────────────────────────────────────────────────────
+  // ── Theme ─────────────────────────────────────────────────────────────────
+  // The <head> script already applied the theme before paint; this keeps the
+  // toggle's label in sync, saves explicit choices, and follows the system
+  // setting until the user picks one.
 
-  function openOptOut() {
-    const dialog = $("#optOutDialog");
-    hideAlert($("#optOutMsg"));
-    $("#optOutSubmit").hidden = false;
-    $("#optOutCancel").textContent = "Cancel";
-    dialog.showModal();
-    $("#optOutEmail").focus();
+  const THEME_KEY = "ojj-theme";
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "dark" ? "#161a21" : "#ffffff";
+    const btn = $("#themeToggle");
+    if (btn) {
+      const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }
   }
 
-  async function submitOptOut(event) {
-    event.preventDefault();
-    const email = $("#optOutEmail").value.trim();
-    const msg = $("#optOutMsg");
-    if (!/.+@.+\..+/.test(email)) {
-      $("#optOutEmail").setAttribute("aria-invalid", "true");
-      showAlert(msg, "Enter the full email address, like careers@company.com.");
-      return;
-    }
-    $("#optOutEmail").removeAttribute("aria-invalid");
-    const btn = $("#optOutSubmit");
-    setBusy(btn, true, "Saving…");
+  function savedTheme() {
     try {
-      await postJSON("/api/public/opt-out", { email, reason: $("#optOutReason").value.trim() || null });
-      showAlert(msg, `Done. ${email} won't receive emails from OpenJobJo users.`, "ok");
-      setBusy(btn, false);
-      btn.hidden = true;
-      $("#optOutCancel").textContent = "Close";
-    } catch (err) {
-      setBusy(btn, false);
-      showAlert(msg, err.message);
+      const t = localStorage.getItem(THEME_KEY);
+      return t === "light" || t === "dark" ? t : null;
+    } catch { return null; }
+  }
+
+  function wireTheme() {
+    const media = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    $("#themeToggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
+    });
+    if (media && media.addEventListener) {
+      media.addEventListener("change", (e) => {
+        if (!savedTheme()) applyTheme(e.matches ? "dark" : "light");
+      });
     }
   }
 
   // ── Wiring ────────────────────────────────────────────────────────────────
 
   function wire() {
+    wireTheme();
+
     // Stepper + back buttons
     for (const btn of $$("[data-goto]")) {
       btn.addEventListener("click", () => goStep(Number(btn.dataset.goto)));
@@ -1558,11 +1566,6 @@
         window.setTimeout(renderGmailPill, 2200);
       }
     });
-
-    // Opt-out
-    $("#optOutOpen").addEventListener("click", openOptOut);
-    $("#optOutCancel").addEventListener("click", () => $("#optOutDialog").close());
-    $("#optOutForm").addEventListener("submit", submitOptOut);
   }
 
   async function init() {

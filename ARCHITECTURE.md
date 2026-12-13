@@ -44,7 +44,7 @@ flowchart TD
         R2["POST /api/cv/parse · /api/ai/email · /api/email/lint"]
         R3["POST /api/campaigns/start · /cancel · GET /stream · GET /{id}"]
         R4["/api/oauth/google/login · callback · status · disconnect"]
-        R5["POST /api/companies/upload · /api/public/opt-out"]
+        R5["POST /api/companies/upload"]
         R6["GET /api/sandbox/outbox?job_id= · /sample-cv"]
     end
 
@@ -143,7 +143,6 @@ Enums: `CampaignStatus` (pending, running, completed, cancelled, failed),
 | `GET /api/oauth/google/callback` | Stores the encrypted token, sets the signed `ojj_gmail` session cookie, notifies the opener with `postMessage`. |
 | `GET /api/oauth/google/status` | Status for the account in **this browser's** cookie only. |
 | `POST /api/oauth/google/disconnect` | Deletes this browser's token and cookie. |
-| `POST /api/public/opt-out` | Adds an address to `suppressed_emails` (idempotent). |
 
 ---
 

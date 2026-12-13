@@ -23,7 +23,6 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
 
 from app import config
 from app.adapters import factory as delivery_factory
@@ -344,33 +343,6 @@ async def api_upload_companies(request: Request, file: UploadFile = File(...)):
             "skipped_suppressed": stats.valid - len(companies),
         },
     }
-
-
-# ── Opt-out / Suppression ───────────────────────────────────────────────────
-
-class OptOutRequest(BaseModel):
-    email: str
-    reason: Optional[str] = None
-
-
-@app.post("/api/public/opt-out")
-async def api_opt_out(req: OptOutRequest):
-    email = (req.email or "").strip().lower()
-    if not email or "@" not in email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please provide a valid email address."
-        )
-
-    async with async_session_factory() as session:
-        session.add(SuppressedEmail(email=email, reason=req.reason))
-        try:
-            await session.commit()
-        except IntegrityError:
-            # Already suppressed — opt-out is intentionally idempotent.
-            await session.rollback()
-
-    return {"success": True, "message": f"{email} has been unsubscribed."}
 
 
 # ── AI: CV parsing + grounded drafting ──────────────────────────────────────
