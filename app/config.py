@@ -48,6 +48,11 @@ TRUSTED_PROXY_HOPS = max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "1")))
 # Concurrency & rate limits
 MAX_CONCURRENT_JOBS = int(os.getenv("MAX_CONCURRENT_JOBS", "10"))
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "600"))  # Retain job summary in RAM for 10 min
+# A job still queued/running past its deadline is treated as stuck (its worker
+# never started or hung) and failed, so it cannot hold a client's slot forever.
+# Deadline = base + per-company budget, generous next to the 8-15 s pacing.
+JOB_STALE_BASE_SECONDS = float(os.getenv("JOB_STALE_BASE_SECONDS", "120"))
+JOB_STALE_PER_COMPANY_SECONDS = float(os.getenv("JOB_STALE_PER_COMPANY_SECONDS", "60"))
 MAX_CAMPAIGNS_PER_IP_PER_HOUR = int(os.getenv("MAX_CAMPAIGNS_PER_IP_PER_HOUR", "3"))
 MAX_UPLOADS_PER_IP_PER_HOUR = int(os.getenv("MAX_UPLOADS_PER_IP_PER_HOUR", "15"))
 # The anti-slop checker runs on every pause in typing; it is pure CPU, so the

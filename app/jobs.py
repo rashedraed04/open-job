@@ -7,7 +7,12 @@ import uuid
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from app.config import JOB_TTL_SECONDS, MAX_CONCURRENT_JOBS
+from app.config import (
+    JOB_STALE_BASE_SECONDS,
+    JOB_STALE_PER_COMPANY_SECONDS,
+    JOB_TTL_SECONDS,
+    MAX_CONCURRENT_JOBS,
+)
 from app.security import rate_limiter
 
 
@@ -66,6 +71,10 @@ class CampaignJob:
         self.finished_at: Optional[float] = None
         # Undo window: nothing is delivered before ``starts_at``.
         self.starts_at: float = self.created_at
+        # Past this time an unfinished job is considered stuck and is reaped.
+        self.deadline: float = (
+            self.created_at + JOB_STALE_BASE_SECONDS + total * JOB_STALE_PER_COMPANY_SECONDS
+        )
         self.copy_status: Optional[str] = None  # None | "sent" | "failed"
         self._subscribers: List[asyncio.Queue] = []
         self._lock = threading.Lock()
@@ -159,6 +168,7 @@ class JobManager:
         self._lock = threading.Lock()
 
     def get_active_count(self) -> int:
+        self.cleanup_expired()
         with self._lock:
             return sum(
                 1
@@ -205,7 +215,14 @@ class JobManager:
         return True
 
     def cleanup_expired(self):
+        """Fail stuck jobs (releasing their client's slot), then drop old ones."""
         now = time.time()
+        with self._lock:
+            stuck = [j for j in self._jobs.values() if not j.is_terminal and now > j.deadline]
+        for job in stuck:
+            # Stop a worker that wakes up late before it can send anything.
+            job.cancel_event.set()
+            job.mark_finished(JobStatus.failed, "This run stopped responding and was ended.")
         with self._lock:
             expired_ids = [
                 jid
