@@ -209,40 +209,28 @@ def test_api_campaign_stream(mock_smtp, test_client):
         assert any("init" in line for line in lines)
 
 
-# ── 8. Opt-out suppression ──────────────────────────────────────────────────
+# ── 8. Suppression (block list is owner-managed; no public endpoint) ──────
 
-def test_opt_out_basic(test_client):
-    """POST opt-out → 200, email recorded."""
-    res = test_client.post("/api/public/opt-out", json={
-        "email": "hello@northstarlabs.example",
-        "reason": "No longer interested"
-    })
-    assert res.status_code == 200
-    assert res.json()["success"] is True
+def _suppress(email: str) -> None:
+    from app.database import sync_session_factory
+    from app.models import SuppressedEmail
 
-
-def test_opt_out_hides_company(test_client):
-    """After opting out, the company disappears from /api/companies."""
-    # Ensure Northstar Labs is opted out (may already be from previous test)
-    test_client.post("/api/public/opt-out", json={"email": "hello@northstarlabs.example"})
-
-    companies = test_client.get("/api/companies").json()
-    emails = [c["email"] for c in companies["companies"]]
-    assert "hello@northstarlabs.example" not in emails
-    # Total should be less than 61 (at least Northstar is suppressed,
-    # and Cedar Byte may also be suppressed from other tests if order varies)
-    assert companies["total"] < 61
+    with sync_session_factory() as session:
+        session.query(SuppressedEmail).filter(SuppressedEmail.email == email).delete()
+        session.add(SuppressedEmail(email=email, reason="test"))
+        session.commit()
 
 
-def test_opt_out_duplicate_is_safe(test_client):
-    """Opting out the same email twice is idempotent (no error)."""
+def test_public_opt_out_endpoint_is_gone(test_client):
+    """Anyone could block any address through it, so it was removed."""
     res = test_client.post("/api/public/opt-out", json={"email": "hello@northstarlabs.example"})
-    assert res.status_code == 200
+    assert res.status_code in (404, 405)
 
 
-def test_opt_out_invalid_email(test_client):
-    res = test_client.post("/api/public/opt-out", json={"email": "not-an-email"})
-    assert res.status_code == 400
+def test_suppressed_company_hidden_from_listing(test_client):
+    _suppress("hello@northstarlabs.example")
+    emails = [c["email"] for c in test_client.get("/api/companies").json()["companies"]]
+    assert "hello@northstarlabs.example" not in emails
 
 
 # ── 9. Suppressed email skipped at route level ──────────────────────────────
@@ -255,7 +243,7 @@ def test_suppressed_email_filtered_from_campaign(mock_smtp, test_client):
     mock_smtp.return_value = mock_server
 
     # Suppress company id=2 (Cedar Byte)
-    test_client.post("/api/public/opt-out", json={"email": "careers@cedarbyte.example"})
+    _suppress("careers@cedarbyte.example")
 
     # Try campaign with only suppressed company
     response = test_client.post(
@@ -376,20 +364,6 @@ def test_seed_skips_invalid_and_duplicate_rows(tmp_path, monkeypatch, test_clien
     assert attempted == 1
     after = test_client.get("/api/companies").json()["total"]
     assert after == before, "Seeding must not duplicate existing companies"
-
-
-# ── 12. Opt-out normalisation ───────────────────────────────────────────────
-
-def test_opt_out_normalizes_and_suppresses(test_client):
-    """Mixed-case / padded emails are normalised and excluded from listings."""
-    res = test_client.post(
-        "/api/public/opt-out",
-        json={"email": "  HELLO@LUMENGRID.EXAMPLE ", "reason": "bounce"},
-    )
-    assert res.status_code == 200
-
-    emails = [c["email"] for c in test_client.get("/api/companies").json()["companies"]]
-    assert "hello@lumengrid.example" not in emails
 
 
 # ── 13. CORS origin parsing ─────────────────────────────────────────────────

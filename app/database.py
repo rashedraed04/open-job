@@ -34,6 +34,8 @@ def _derive_sync_url(async_url: str) -> str:
 
 SYNC_DATABASE_URL = _derive_sync_url(DATABASE_URL)
 
+DB_CONNECT_TIMEOUT_SECONDS = float(os.getenv("DB_CONNECT_TIMEOUT_SECONDS", "10"))
+
 _is_sqlite = "sqlite" in DATABASE_URL
 _is_memory = DATABASE_URL in ("sqlite+aiosqlite://", "sqlite+aiosqlite:///")
 
@@ -68,6 +70,8 @@ else:
     engine = create_async_engine(
         DATABASE_URL,
         echo=False,
+        # Fail fast instead of hanging a request when the DB is unreachable.
+        connect_args={} if _is_sqlite else {"timeout": DB_CONNECT_TIMEOUT_SECONDS},
         **_pool_kwargs(_is_sqlite),
     )
 
@@ -88,7 +92,12 @@ else:
     sync_engine = create_engine(
         SYNC_DATABASE_URL,
         echo=False,
-        connect_args={"check_same_thread": False} if _is_sqlite else {},
+        # A worker thread stuck on a dead connection would never finish its job.
+        connect_args=(
+            {"check_same_thread": False}
+            if _is_sqlite
+            else {"connect_timeout": int(DB_CONNECT_TIMEOUT_SECONDS)}
+        ),
         **_pool_kwargs(_is_sqlite),
     )
 

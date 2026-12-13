@@ -112,7 +112,7 @@ flowchart TD
 | **Copy to self** | The sender gets the exact email the first company gets, marked `[Your copy]`, before anyone else does. |
 | **Human pacing** | Live sends are spaced by a random 8 to 15 seconds; the UI counts down to the next one. |
 | **Idempotent delivery** | `delivery_logs.idempotency_key = sha256(sender:recipient:date)` is unique in the database. A failed attempt can be retried and upgraded to `sent`; a duplicate send can't be recorded. |
-| **Cooldown + opt-out** | Recipients emailed by the same sender within `SEND_COOLDOWN_DAYS` are skipped. Companies can opt out from the footer; opt-outs apply mid-campaign. |
+| **Cooldown + block list** | Recipients emailed by the same sender within `SEND_COOLDOWN_DAYS` are skipped. Addresses in the `suppressed_emails` table are never emailed, even mid-campaign. The table is owner-managed (no public endpoint, so nobody can block other companies' addresses). |
 | **Client IP trust** | `X-Forwarded-For` is read from the right, trusting only `TRUSTED_PROXY_HOPS` proxies, so rate limits can't be bypassed with a spoofed header. |
 | **Private demo outbox** | The sandbox outbox is readable only with the unguessable job id of your own run. |
 | **No innerHTML for untrusted text** | CV text and company names reach the DOM through `textContent` only. |

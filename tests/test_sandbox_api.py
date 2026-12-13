@@ -228,3 +228,31 @@ def test_sandbox_rate_limit_and_undo(test_client: TestClient, monkeypatch):
         },
     )
     assert third.status_code == 200, third.text
+
+
+def test_failed_start_does_not_lock_the_client_out(test_client: TestClient, monkeypatch):
+    """A DB error after the job is created must release the client's slot."""
+    import app.main as main_module
+
+    _reset_rate_limiter()
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(main_module, "create_campaign", boom)
+    failing = TestClient(app, raise_server_exceptions=False)
+    response = failing.post(
+        "/api/campaigns/start",
+        data={"mode": "sandbox", **EMAIL, "company_ids": "1"},
+        files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert response.status_code >= 500
+
+    monkeypatch.undo()
+    retry = test_client.post(
+        "/api/campaigns/start",
+        data={"mode": "sandbox", **EMAIL, "company_ids": "1"},
+        files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert retry.status_code == 200, retry.text
+    assert _wait_for_terminal(test_client, retry.json()["job_id"])["status"] == "completed"

@@ -23,7 +23,6 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
 
 from app import config
 from app.adapters import factory as delivery_factory
@@ -55,7 +54,7 @@ from app.config import (
     UNDO_WINDOW_SECONDS,
 )
 from app.database import DATABASE_IS_SQLITE, async_session_factory, engine
-from app.jobs import job_manager
+from app.jobs import JobStatus, job_manager
 from app.mailer import run_campaign_worker
 from app.models import Base, CampaignStatus, SandboxOutbox, SuppressedEmail
 from app.oauth_flow import (
@@ -346,33 +345,6 @@ async def api_upload_companies(request: Request, file: UploadFile = File(...)):
     }
 
 
-# ── Opt-out / Suppression ───────────────────────────────────────────────────
-
-class OptOutRequest(BaseModel):
-    email: str
-    reason: Optional[str] = None
-
-
-@app.post("/api/public/opt-out")
-async def api_opt_out(req: OptOutRequest):
-    email = (req.email or "").strip().lower()
-    if not email or "@" not in email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please provide a valid email address."
-        )
-
-    async with async_session_factory() as session:
-        session.add(SuppressedEmail(email=email, reason=req.reason))
-        try:
-            await session.commit()
-        except IntegrityError:
-            # Already suppressed — opt-out is intentionally idempotent.
-            await session.rollback()
-
-    return {"success": True, "message": f"{email} has been unsubscribed."}
-
-
 # ── AI: CV parsing + grounded drafting ──────────────────────────────────────
 
 class WriteEmailRequest(BaseModel):
@@ -585,6 +557,7 @@ async def api_start_campaign(
     if mode not in ("live", "sandbox"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="mode must be 'live' or 'sandbox'.")
 
+    job_manager.cleanup_expired()  # free slots held by stuck jobs first
     if mode == "sandbox":
         can_start, reason = rate_limiter.can_start_sandbox(ip)
     else:
@@ -716,28 +689,36 @@ async def api_start_campaign(
     except RuntimeError as e:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
 
-    campaign_id = await create_campaign(ip, mode, len(selected_companies))
-    job.campaign_id = campaign_id
-    job.starts_at = time.time() + UNDO_WINDOW_SECONDS
+    # The job now holds this client's slot. If anything fails before the
+    # worker is running, fail the job so the slot is released; otherwise the
+    # client would be locked out until the server restarts.
+    try:
+        campaign_id = await create_campaign(ip, mode, len(selected_companies))
+        job.campaign_id = campaign_id
+        job.starts_at = time.time() + UNDO_WINDOW_SECONDS
 
-    worker_thread = threading.Thread(
-        target=run_campaign_worker,
-        kwargs=dict(
-            job=job,
-            sender_email=sender_value,
-            sender_name=display_name,
-            adapter=adapter,
-            subject=clean_subject,
-            body=clean_body,
-            companies=selected_companies,
-            cv_bytes=content,
-            cv_filename=attachment_name,
-            send_copy=send_copy,
-            undo_seconds=UNDO_WINDOW_SECONDS,
-        ),
-        daemon=True,
-    )
-    worker_thread.start()
+        worker_thread = threading.Thread(
+            target=run_campaign_worker,
+            kwargs=dict(
+                job=job,
+                sender_email=sender_value,
+                sender_name=display_name,
+                adapter=adapter,
+                subject=clean_subject,
+                body=clean_body,
+                companies=selected_companies,
+                cv_bytes=content,
+                cv_filename=attachment_name,
+                send_copy=send_copy,
+                undo_seconds=UNDO_WINDOW_SECONDS,
+            ),
+            daemon=True,
+        )
+        worker_thread.start()
+    except BaseException:
+        job.cancel_event.set()
+        job.mark_finished(JobStatus.failed, "The campaign could not be started.")
+        raise
 
     return {
         "job_id": job.job_id,
