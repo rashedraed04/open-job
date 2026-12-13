@@ -163,6 +163,44 @@ Free-tier Supabase projects pause after seven days without activity. Add an
 `https://your-app.example/health/db`); `.github/workflows/keep-alive.yml` pings
 it daily.
 
+### Sending from Render
+
+Render's free instances block outgoing SMTP ports (25, 465 and 587), so the App
+Password path fails there with "could not reach Gmail's mail server". Use Google
+sign-in instead: it sends through the Gmail API over HTTPS.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or pick
+   a project and enable the **Gmail API** (APIs & Services → Library).
+2. Set up the **OAuth consent screen**: External, app name, your email as support
+   and developer contact, and add the scope
+   `https://www.googleapis.com/auth/gmail.send`. Under **Test users**, add every
+   Gmail address that will send.
+3. Create credentials → **OAuth client ID** → Web application. Add the authorized
+   redirect URI `https://<your-app>.onrender.com/api/oauth/google/callback`.
+   Copy the client ID and secret.
+4. Generate two secrets locally:
+
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+5. In the Render dashboard, open the service → **Environment** and add:
+
+   | Key | Value |
+   | --- | --- |
+   | `GMAIL_OAUTH_ENABLED` | `true` |
+   | `GOOGLE_OAUTH_CLIENT_ID` | client ID from step 3 |
+   | `GOOGLE_OAUTH_CLIENT_SECRET` | client secret from step 3 |
+   | `TOKEN_ENCRYPTION_KEY` | first value from step 4 |
+   | `SESSION_SECRET` | second value from step 4 |
+   | `OAUTH_REDIRECT_URI` | the exact redirect URI from step 3 |
+
+   Save and let Render redeploy. Keep `TOKEN_ENCRYPTION_KEY` fixed afterwards:
+   changing it makes stored Gmail connections unreadable.
+6. Open the app, go to step 3 and click **Connect Gmail**. Leave the App Password
+   box closed; the header pill then shows the connected address.
+
 ---
 
 ## Configuration
@@ -212,7 +250,7 @@ app/
   adapters/           Sandbox / SMTP / Gmail API transports
   static/             index.html, app.css, app.js, self-hosted Inter
 alembic/              Schema migrations
-tests/                138 tests: checker, pipeline, worker, API, OAuth
+tests/                143 tests: checker, pipeline, worker, API, OAuth
 ```
 
 ---

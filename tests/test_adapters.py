@@ -83,6 +83,41 @@ def test_smtp_auth_error_fails_fast():
     assert sleeps == []
 
 
+def _unreachable(*args, **kwargs):
+    raise OSError("Network is unreachable")
+
+
+def test_smtp_blocked_port_says_password_was_not_checked(monkeypatch):
+    from app import config
+    from app.adapters.smtp import SmtpGmailAdapter
+
+    monkeypatch.setattr(config, "GMAIL_OAUTH_ENABLED", False)
+    adapter = SmtpGmailAdapter("a@gmail.com", "abcd efgh ijkl mnop", smtp_factory=_unreachable)
+
+    ok, message = adapter.verify()
+
+    assert ok is False
+    assert "App Password was not checked" in message
+    assert "blocks outgoing email" in message
+    assert "Connect Gmail" not in message
+
+
+def test_smtp_blocked_port_points_to_connect_gmail_when_available(monkeypatch):
+    from app import config
+    from app.adapters.smtp import SmtpGmailAdapter
+
+    monkeypatch.setattr(config, "GMAIL_OAUTH_ENABLED", True)
+    monkeypatch.setattr(config, "GOOGLE_OAUTH_CLIENT_ID", "id")
+    monkeypatch.setattr(config, "GOOGLE_OAUTH_CLIENT_SECRET", "secret")
+    monkeypatch.setattr(config, "TOKEN_ENCRYPTION_KEY", "key")
+    adapter = SmtpGmailAdapter("a@gmail.com", "abcd efgh ijkl mnop", smtp_factory=_unreachable)
+
+    ok, message = adapter.verify()
+
+    assert ok is False
+    assert "Use Connect Gmail instead" in message
+
+
 def test_sandbox_writes_outbox_and_never_uses_smtp(tmp_path, monkeypatch):
     import smtplib
 
