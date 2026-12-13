@@ -8,7 +8,7 @@ from app.config import (
     AI_REQUESTS_PER_HOUR,
     MAX_CAMPAIGNS_PER_IP_PER_HOUR,
     MAX_CV_SIZE_BYTES,
-    MAX_TESTS_PER_IP_PER_HOUR,
+    MAX_LINTS_PER_IP_PER_HOUR,
     MAX_UPLOADS_PER_IP_PER_HOUR,
     SANDBOX_MAX_PER_IP_PER_HOUR,
 )
@@ -50,12 +50,12 @@ class SimpleRateLimiter:
 
     def __init__(self):
         self._campaigns: Dict[str, List[float]] = {}
-        self._tests: Dict[str, List[float]] = {}
         self._active_jobs_per_ip: Dict[str, int] = {}
         self._sandbox_campaigns: Dict[str, List[float]] = {}
         self._active_sandbox_jobs_per_ip: Dict[str, int] = {}
         self._ai: Dict[str, List[float]] = {}
         self._uploads: Dict[str, List[float]] = {}
+        self._lints: Dict[str, List[float]] = {}
 
     def _cleanup(self, records: Dict[str, List[float]], window_seconds: float = 3600.0):
         now = time.time()
@@ -119,16 +119,6 @@ class SimpleRateLimiter:
         else:
             self._active_sandbox_jobs_per_ip.pop(ip, None)
 
-    def can_send_test(self, ip: str) -> Tuple[bool, str]:
-        self._cleanup(self._tests)
-        history = self._tests.get(ip, [])
-        if len(history) >= MAX_TESTS_PER_IP_PER_HOUR:
-            return False, f"Test rate limit reached: Maximum {MAX_TESTS_PER_IP_PER_HOUR} tests per hour."
-        return True, ""
-
-    def record_test(self, ip: str):
-        self._tests.setdefault(ip, []).append(time.time())
-
     def can_use_ai(self, key: str) -> Tuple[bool, str]:
         """Per-IP (or per-session) AI request limit."""
         self._cleanup(self._ai)
@@ -155,6 +145,15 @@ class SimpleRateLimiter:
 
     def record_upload(self, ip: str):
         self._uploads.setdefault(ip, []).append(time.time())
+
+    def allow_lint(self, ip: str) -> bool:
+        """Check and record one anti-slop checker call."""
+        self._cleanup(self._lints)
+        history = self._lints.setdefault(ip, [])
+        if len(history) >= MAX_LINTS_PER_IP_PER_HOUR:
+            return False
+        history.append(time.time())
+        return True
 
 
 rate_limiter = SimpleRateLimiter()

@@ -1,7 +1,9 @@
-"""Tests for the Gmail OAuth2 web consent flow and OAuth test-email routing."""
+"""Tests for the Gmail OAuth2 web consent flow and the browser-bound Gmail session."""
 
+import json
 import os
 import tempfile
+import time
 import uuid
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
@@ -23,7 +25,12 @@ from app.adapters.oauth import OAuthTokenStore  # noqa: E402
 from app.database import sync_engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
-from app.oauth_flow import OAUTH_STATE_COOKIE  # noqa: E402
+from app.oauth_flow import (  # noqa: E402
+    GMAIL_SESSION_COOKIE,
+    OAUTH_STATE_COOKIE,
+    create_gmail_session,
+    read_gmail_session,
+)
 from app.security import rate_limiter  # noqa: E402
 
 Base.metadata.create_all(sync_engine)
@@ -46,31 +53,37 @@ def _enable_oauth(monkeypatch):
     return key
 
 
-def test_oauth_status_disabled_vs_connected(monkeypatch):
+def test_oauth_status_comes_from_the_session_cookie_only(monkeypatch):
     monkeypatch.setattr(config, "GMAIL_OAUTH_ENABLED", False)
     with TestClient(app) as client:
-        res = client.get("/api/oauth/google/status?email=someone@gmail.com")
-        assert res.status_code == 200
-        assert res.json() == {
-            "enabled": False,
-            "configured": False,
-            "connected": False,
-            "email": "someone@gmail.com",
-        }
+        res = client.get("/api/oauth/google/status")
+        assert res.json() == {"enabled": False, "configured": False, "connected": False, "email": ""}
 
         key = _enable_oauth(monkeypatch)
-        email = f"OAuth-{uuid.uuid4().hex}@Gmail.com"
-        res2 = client.get(f"/api/oauth/google/status?email={email}")
-        assert res2.status_code == 200
-        assert res2.json()["enabled"] is True
-        assert res2.json()["configured"] is True
-        assert res2.json()["connected"] is False
-
+        email = f"oauth-{uuid.uuid4().hex}@gmail.com"
         OAuthTokenStore(fernet_key=key).save(email, "refresh-token-1")
-        res3 = client.get(f"/api/oauth/google/status?email={email.lower()}")
-        assert res3.status_code == 200
-        assert res3.json()["connected"] is True
-        assert res3.json()["email"] == email.lower()
+
+        # Knowing an address is not enough: ?email= is ignored, so the endpoint
+        # cannot be used to probe whether someone connected their Gmail.
+        probe = client.get(f"/api/oauth/google/status?email={email}").json()
+        assert probe["connected"] is False and probe["email"] == ""
+
+        client.cookies.set(GMAIL_SESSION_COOKIE, create_gmail_session(email))
+        mine = client.get("/api/oauth/google/status").json()
+        assert mine["connected"] is True and mine["email"] == email
+
+
+def test_gmail_session_tokens_are_signed_and_expire(monkeypatch):
+    _enable_oauth(monkeypatch)
+    token = create_gmail_session("layla@gmail.com")
+    assert read_gmail_session(token) == "layla@gmail.com"
+
+    encoded, sig = token.rsplit(".", 1)
+    forged = create_gmail_session("victim@gmail.com").rsplit(".", 1)[0] + "." + sig
+    assert read_gmail_session(forged) == ""
+    assert read_gmail_session(encoded + ".deadbeef") == ""
+    assert read_gmail_session(create_gmail_session("layla@gmail.com", ttl_seconds=-1)) == ""
+    assert read_gmail_session(None) == ""
 
 
 def test_oauth_login_requires_enabled(monkeypatch):
@@ -161,11 +174,18 @@ def test_oauth_callback_exchanges_code_stores_encrypted_token_and_disconnects(mo
 
         store = OAuthTokenStore(fernet_key=key)
         assert store.load(target_email.lower()) == "refresh-secret-999"
+        # The callback binds this browser to the account it just connected.
+        assert read_gmail_session(client.cookies.get(GMAIL_SESSION_COOKIE)) == target_email.lower()
 
-        disc_res = client.post(
-            "/api/oauth/google/disconnect",
-            json={"email": target_email.upper()},
-        )
+    # Another browser cannot disconnect someone else's account.
+    with TestClient(app) as stranger:
+        res = stranger.post("/api/oauth/google/disconnect")
+        assert res.json()["disconnected"] is False
+        assert store.load(target_email.lower()) == "refresh-secret-999"
+
+    with TestClient(app) as client:
+        client.cookies.set(GMAIL_SESSION_COOKIE, create_gmail_session(target_email.lower()))
+        disc_res = client.post("/api/oauth/google/disconnect")
         assert disc_res.status_code == 200
         assert disc_res.json()["disconnected"] is True
         assert store.load(target_email.lower()) is None
@@ -207,14 +227,14 @@ def test_oauth_callback_rejects_missing_gmail_send_scope(monkeypatch):
         assert "gmail send permission" in cb_res.text.lower()
 
 
-def test_api_test_email_uses_oauth_adapter_without_app_password(monkeypatch):
-    rate_limiter._tests.clear()
-    key = _enable_oauth(monkeypatch)
-    sender = f"oauth-test-{uuid.uuid4().hex}@gmail.com"
-    OAuthTokenStore(fernet_key=key).save(sender, "refresh-token-test")
+EMAIL = {
+    "subject": "Internship application: Python, Layla Haddad",
+    "body": "Dear {company} team,\n\nMost recently, I built a booking API.\n\nThanks,\nLayla Haddad",
+    "sender_name": "Layla Haddad",
+}
 
-    sent_payloads = []
 
+def _fake_gmail(monkeypatch, sent_payloads):
     def fake_build(service_name, version, **kwargs):
         class _Req:
             def __init__(self, body):
@@ -239,17 +259,69 @@ def test_api_test_email_uses_oauth_adapter_without_app_password(monkeypatch):
 
     monkeypatch.setattr("googleapiclient.discovery.build", fake_build)
 
-    with TestClient(app) as client:
-        res = client.post(
-            "/api/test-email",
-            data={
-                "sender_email": sender,
-                "name": "Test User",
-                "role": "Backend Engineer",
-                "template_id": "internship",
-            },
+
+def _one_company():
+    return json.dumps([{"name": "Isolated Co", "email": f"jobs-{uuid.uuid4().hex[:8]}@isolated.example"}])
+
+
+def _reset_limits():
+    rate_limiter._active_jobs_per_ip.clear()
+    rate_limiter._campaigns.clear()
+
+
+def test_cannot_send_from_someone_elses_connected_gmail(monkeypatch):
+    """Regression for the critical hole: once a victim connected Gmail, anyone
+    could start a live campaign with ``sender_email=victim`` and no password,
+    and the server would send arbitrary text from the victim's account."""
+    key = _enable_oauth(monkeypatch)
+    victim = f"victim-{uuid.uuid4().hex}@gmail.com"
+    OAuthTokenStore(fernet_key=key).save(victim, "victim-refresh-token")
+    sent = []
+    _fake_gmail(monkeypatch, sent)
+    _reset_limits()
+
+    with TestClient(app) as attacker:
+        res = attacker.post(
+            "/api/campaigns/start",
+            data={**EMAIL, "mode": "live", "sender_email": victim,
+                  "custom_companies": _one_company()},
             files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
         )
-        assert res.status_code == 200
-        assert res.json()["success"] is True
-        assert len(sent_payloads) == 1
+        assert res.status_code == 401
+        assert sent == []
+
+
+def test_live_campaign_sends_from_the_session_account_via_gmail_api(monkeypatch):
+    import base64
+    from email import message_from_bytes
+
+    key = _enable_oauth(monkeypatch)
+    owner = f"owner-{uuid.uuid4().hex}@gmail.com"
+    OAuthTokenStore(fernet_key=key).save(owner, "owner-refresh-token")
+    sent = []
+    _fake_gmail(monkeypatch, sent)
+    _reset_limits()
+
+    with TestClient(app) as client:
+        client.cookies.set(GMAIL_SESSION_COOKIE, create_gmail_session(owner))
+        res = client.post(
+            "/api/campaigns/start",
+            # A forged sender_email is ignored: the session decides who sends.
+            data={**EMAIL, "mode": "live", "sender_email": "someone-else@gmail.com",
+                  "custom_companies": _one_company(), "send_copy": "true"},
+            files={"cv_file": ("cv.pdf", VALID_PDF, "application/pdf")},
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["sender"] == owner
+        job_id = res.json()["job_id"]
+        for _ in range(100):
+            if client.get(f"/api/campaigns/{job_id}").json()["status"] == "completed":
+                break
+            time.sleep(0.05)
+
+    assert len(sent) == 2  # the copy to the sender, then the company
+    copy, real = (message_from_bytes(base64.urlsafe_b64decode(p["raw"] + "==")) for p in sent)
+    assert copy["To"] == owner and copy["Subject"].startswith("[Your copy] ")
+    assert real["From"] == f"Layla Haddad <{owner}>"
+    attachment = [part for part in real.walk() if part.get_content_type() == "application/pdf"][0]
+    assert attachment.get_filename() == "Layla_Haddad_CV.pdf"

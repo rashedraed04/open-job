@@ -59,3 +59,9 @@ Thumbs.db
 .ruff_cache/
 .coverage
 htmlcov/
+
+# Local tooling output
+graphify-out/
+.impeccable/questions/
+.impeccable/review/
+.impeccable/hook.cache.json

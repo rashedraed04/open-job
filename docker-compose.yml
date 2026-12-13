@@ -35,6 +35,8 @@ services:
       ALLOWED_ORIGINS: http://localhost:8000
       DEMO_MODE: "true"
       AI_MOCK_MODE: "true"
+      # Exposed directly on :8000, so X-Forwarded-For is client-controlled.
+      TRUSTED_PROXY_HOPS: "0"
       # Optional: set these to exercise the live transports.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}

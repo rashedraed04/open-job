@@ -26,14 +26,33 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "25"))
-SEND_DELAY_SECONDS = float(os.getenv("SEND_DELAY_SECONDS", "3.0"))
+
+# Spacing between live sends. A random delay inside [min, max] keeps a burst of
+# 60 messages from looking like a bot to Gmail's abuse heuristics.
+SEND_DELAY_MIN_SECONDS = float(os.getenv("SEND_DELAY_MIN_SECONDS", "8"))
+SEND_DELAY_MAX_SECONDS = max(
+    SEND_DELAY_MIN_SECONDS,
+    float(os.getenv("SEND_DELAY_MAX_SECONDS", "15")),
+)
+
+# Grace period between pressing "Send" and the first email leaving. The user can
+# cancel at any point inside it and nothing is delivered.
+UNDO_WINDOW_SECONDS = float(os.getenv("UNDO_WINDOW_SECONDS", "10"))
+
+# How many reverse proxies sit in front of the app. With 1 (Render, Fly, a
+# single Nginx), the client IP is the right-most X-Forwarded-For entry, which
+# the proxy appends and the client cannot forge. Use 0 when the app is exposed
+# directly, so X-Forwarded-For is ignored entirely.
+TRUSTED_PROXY_HOPS = max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "1")))
 
 # Concurrency & rate limits
 MAX_CONCURRENT_JOBS = int(os.getenv("MAX_CONCURRENT_JOBS", "10"))
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "600"))  # Retain job summary in RAM for 10 min
 MAX_CAMPAIGNS_PER_IP_PER_HOUR = int(os.getenv("MAX_CAMPAIGNS_PER_IP_PER_HOUR", "3"))
-MAX_TESTS_PER_IP_PER_HOUR = int(os.getenv("MAX_TESTS_PER_IP_PER_HOUR", "6"))
 MAX_UPLOADS_PER_IP_PER_HOUR = int(os.getenv("MAX_UPLOADS_PER_IP_PER_HOUR", "15"))
+# The anti-slop checker runs on every pause in typing; it is pure CPU, so the
+# limit only exists to stop someone using it as a free text-analysis API.
+MAX_LINTS_PER_IP_PER_HOUR = int(os.getenv("MAX_LINTS_PER_IP_PER_HOUR", "1200"))
 
 # CORS — comma-separated origins; default restricts to localhost
 def _parse_origins(raw: str) -> list[str]:
@@ -67,6 +86,10 @@ FERNET_KEY = TOKEN_ENCRYPTION_KEY
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
 OAUTH_REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "").strip()
+# Signs the browser cookie that proves which Gmail account this browser
+# connected. Falls back to a key derived from TOKEN_ENCRYPTION_KEY.
+SESSION_SECRET = os.getenv("SESSION_SECRET", "").strip()
+GMAIL_SESSION_TTL_SECONDS = int(os.getenv("GMAIL_SESSION_TTL_SECONDS", str(30 * 24 * 3600)))
 
 # Demo mode: deterministic AI responses, no external API calls.
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")

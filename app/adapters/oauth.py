@@ -164,6 +164,7 @@ class GmailOAuthAdapter(EmailDeliveryAdapter):
             body=body,
             cv_bytes=cv_bytes,
             cv_filename=cv_filename,
+            sender_name=str((metadata or {}).get("sender_name") or ""),
         )
         import base64
 

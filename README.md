@@ -1,24 +1,70 @@
 # OpenJobJo
 
-A CV-to-email outreach service for sending a personalized application to a curated
-list of tech companies — built around **safety guardrails**, **deterministic AI
-grounding**, and **auditable delivery**.
+Upload your CV, get one short application email written from it, and send that
+email (with your CV attached) to Jordanian tech companies from your own Gmail.
 
-FastAPI · PostgreSQL/SQLite · SQLAlchemy 2.0 + Alembic · server-sent events ·
-PyMuPDF · Gemini structured output · Docker
+Built for students and fresh graduates sending their first cold applications.
+The engineering problem it solves is the one that makes most AI cover letters
+useless: **generic, invented, obviously machine-written text.** OpenJobJo
+treats that as something to enforce in code, not something to ask a model
+nicely about.
+
+FastAPI · SQLAlchemy 2.0 + Alembic · PostgreSQL/SQLite · Gemini structured
+output · PyMuPDF · server-sent events · vanilla JS (no build step) · Docker
+
+![The live checker flagging filler and an invented skill in the editor](docs/screenshots/checker.png)
 
 ---
 
-## Why this exists
+## The flow
 
-Sending 60 near-identical cold emails is easy to script and easy to get wrong:
-duplicate sends, hallucinated claims, leaked personal data, and no record of what
-actually left the machine. This project treats those as first-class engineering
-problems rather than UI details.
+1. **Upload your CV.** The PDF is validated, its text extracted, and Gemini
+   returns a strict `ParsedCV` (name, contact, skills, projects, education).
+   You can correct any field; the email can only use what is there.
+2. **Review one email.** The AI writes the middle paragraphs only. The greeting
+   (`Dear {company} team,`), sign-off and signature are composed in code from
+   your CV, so they can't drift into filler or invent a phone number. A live
+   checker highlights problems in place while you type. Switch the tone
+   (concise, warm, formal) or the goal (internship, junior role) and it
+   rewrites, keeping the previous version one click away.
+3. **Choose companies and send.** Pick from the curated list or upload your own
+   CSV/XLSX, connect Gmail with Google sign-in, and send. You get a copy first,
+   a 10-second undo window, sends spaced 8 to 15 seconds apart, and a live
+   delivery log. Demo mode runs the whole thing without sending anything.
 
-The public repository ships **fictional** sample companies (`*.example` domains)
-and no personal CVs. Real recipient lists and credentials are supplied via
-environment variables and `.env`, both of which are git-ignored.
+![Sending: each row resolves as the email is delivered](docs/screenshots/sending.png)
+
+---
+
+## Killing AI slop
+
+`app/ai/slop.py` is a deterministic checker, about 500 lines of Python with no
+model calls. The same code runs in three places:
+
+| Where | What it does |
+| --- | --- |
+| On every AI draft | Any `error` finding triggers one rewrite with the exact findings fed back to the model. If the second draft still fails, a deterministic email assembled from the CV is used instead. Slop never reaches the user from the AI. |
+| Live in the editor | `POST /api/email/lint` returns findings with character spans; the UI highlights each phrase in the textarea and explains it when the caret lands on it. |
+| At send time | `block` findings (template leftovers like `[Your Name]`, an empty or absurdly long email) make `/api/campaigns/start` refuse the campaign. |
+
+What it checks:
+
+- **Specific first sentence.** "I hope this email finds you well", "I am
+  writing to express…", "My name is…" and similar openings are errors.
+- **Filler.** "passionate about", "highly motivated", "team player", "fast-paced
+  environment", "proven track record" and about 40 more.
+- **AI vocabulary.** "delve", "leverage", "seamless", "cutting-edge",
+  "tapestry"… are warnings, since some are legitimate in context.
+- **Grounding.** Every technology the email mentions (74 recognised,
+  case-aware so "Go" the language isn't "go" the verb) must appear in the CV.
+  An invented skill is an error.
+- **Template leftovers.** `{{name}}`, `[Company Name]`, `<insert role>`, lorem
+  ipsum. Only `{company}` is allowed, and it's filled per recipient.
+- **Shape.** 45 to 170 words, short sentences, few links, a subject under 78
+  characters, and not every sentence starting with "I".
+
+The result is scored (100 minus 35 per block, 15 per error, 5 per warning) and
+every claim in the draft is listed with where your CV says it.
 
 ---
 
@@ -26,63 +72,33 @@ environment variables and `.env`, both of which are git-ignored.
 
 ```mermaid
 flowchart TD
-    UI["Browser UI<br/>app/static/index.html"] -->|"multipart PDF + form"| API
+    UI["Browser UI · app/static<br/>index.html + app.js + app.css"]
 
     subgraph API["FastAPI · app/main.py"]
-        API1["POST /api/cv/parse"]
-        API2["POST /api/ai/draft"]
-        API3["POST /api/campaigns/start"]
-        API4["GET /api/campaigns/{id}/stream"]
-        API5["POST /api/public/opt-out"]
+        P["POST /api/cv/parse"]
+        W["POST /api/ai/email"]
+        L["POST /api/email/lint"]
+        S["POST /api/campaigns/start"]
+        E["GET /api/campaigns/{id}/stream (SSE)"]
+        O["/api/oauth/google/*"]
     end
 
-    API1 --> SEC["security.py<br/>magic-byte + 5 MB checks<br/>per-IP rate limits"]
-    SEC --> AIPIPE["Two-Stage Grounded AI Pipeline · app/ai"]
+    UI --> P & W & L & S & O
+    E -->|"text/event-stream"| UI
 
-    subgraph AIPIPE2["Two-Stage Grounded AI Pipeline"]
-        direction TB
-        S1["Stage 1 · Parse<br/>PyMuPDF text extraction<br/>SHA-256 cache<br/>strict ParsedCV schema"]
-        S2["Stage 2 · Draft<br/>deterministic skill matching<br/>strict DraftedEmail schema<br/>code-level validation + 1 retry"]
-        S1 -->|"ParsedCV (cached)"| S2
-    end
+    P --> SEC["security.py<br/>PDF magic bytes · 5 MB · rate limits"]
+    SEC --> PARSE["Stage 1 · parse<br/>PyMuPDF → Gemini → ParsedCV<br/>SHA-256 cache"]
+    W --> DRAFT["Stage 2 · write<br/>middle paragraphs only<br/>greeting + signature in code"]
+    DRAFT --> SLOP["slop.py checker<br/>retry once with findings<br/>else deterministic fallback"]
+    L --> SLOP
+    PARSE & DRAFT --> GEM["Gemini structured output<br/>(MockGeminiClient without a key)"]
 
-    AIPIPE --> GEMINI["Gemini API<br/>response_schema JSON<br/>(MockGeminiClient when no key)"]
-    API2 --> AIPIPE2
-
-    API3 --> WORKER["Campaign worker<br/>app/mailer.py · daemon thread"]
-    WORKER --> GUARD["Guardrails<br/>suppression list · cooldown · idempotency"]
-    GUARD --> ADAPTERS
-
-    subgraph ADAPTERS["Adapter Pattern · app/adapters"]
-        direction LR
-        SA["SandboxAdapter<br/>in-memory outbox"]
-        SM["SmtpGmailAdapter<br/>app password"]
-        OA["GmailOAuthAdapter<br/>encrypted refresh token"]
-    end
-
-    ADAPTERS --> DB[("SQLAlchemy 2.0<br/>async routes · sync worker")]
-    DB --> PG[("PostgreSQL<br/>or SQLite")]
-    DB -.->|"Alembic migrations"| DB
-
-    WORKER -->|"progress events"| STORE["Campaign store<br/>in-memory job state"]
-    STORE -->|"SSE"| API4
-    API4 -->|"text/event-stream"| UI
+    S --> WORKER["Campaign worker · app/mailer.py<br/>undo window → copy to sender →<br/>per-company send, jittered delay"]
+    WORKER --> GUARD["suppression · cooldown · idempotency key"]
+    GUARD --> AD["Adapters<br/>Sandbox · SMTP App Password · Gmail API (OAuth)"]
+    WORKER --> JOB["Job state + subscribers"] --> E
+    AD --> DB[("SQLAlchemy 2.0 · Alembic<br/>PostgreSQL or SQLite")]
 ```
-
-**Request flow**
-
-1. The UI uploads a CV to `POST /api/cv/parse`. Bytes are validated (PDF magic
-   bytes, size limit), text is extracted with PyMuPDF, and Gemini returns a
-   strict `ParsedCV` — cached by the PDF's SHA-256 so re-uploads and per-company
-   drafting never re-parse the same file.
-2. `POST /api/ai/draft` matches the candidate's real skills against the selected
-   company's `tech_stack`, then asks Gemini for a short email. Every response is
-   validated in code before it reaches the browser.
-3. The user edits and explicitly approves each draft. `POST /api/campaigns/start`
-   receives the approved drafts as `ai_drafts` JSON.
-4. A background worker renders (or uses the approved draft), applies suppression,
-   cooldown, and idempotency checks, then dispatches through the transport adapter.
-5. The browser follows `GET /api/campaigns/{id}/stream` over SSE for live progress.
 
 ---
 
@@ -90,74 +106,81 @@ flowchart TD
 
 | Concern | Implementation |
 | --- | --- |
-| **Anti-hallucination** | `app/ai/pipeline.py` rejects any `matched_skills` entry absent (case-insensitively) from the parsed CV, retries once with explicit feedback, then falls back to a deterministic grounded template. |
-| **PDF security** | `app/security.py` verifies `%PDF-` magic bytes and a 5 MB ceiling before parsing; scanned/empty PDFs return `422` instead of silently producing an empty profile. |
-| **CRLF / header sanitization** | Subjects and filenames are collapsed to a single line to block header injection; draft bodies are normalized to `\n` with repeated blank lines removed. |
-| **Suppression list** | `suppressed_emails` is applied both when listing companies and immediately before dispatch, so opt-outs take effect mid-campaign. |
-| **Idempotent delivery** | `delivery_logs.idempotency_key = sha256(sender:recipient:date)` is unique at the database level; a duplicate write cannot create a second send record. |
-| **Send cooldown** | A successful delivery to the same `(sender, recipient)` inside `SEND_COOLDOWN_DAYS` is skipped, preventing accidental re-runs from spamming contacts. |
-| **Bounded AI cost** | Parsing is cached per PDF hash, drafting sends only ~3 matched skills and one project, per-IP/session rate limits apply, and token usage is logged per call. |
-| **Demo reliability** | `DEMO_MODE` / `AI_MOCK_MODE` (or a missing `GEMINI_API_KEY`) switches to a deterministic mock client, so demos and CI never hit the network. |
-| **Auditability** | Campaigns, delivery attempts, sandbox outbox entries, and OAuth tokens are persisted through SQLAlchemy with Alembic-managed schema. |
-
-### AI validation rules (enforced in code, not prompts)
-
-- Body must be **under 150 words**.
-- The opening sentence must not be a generic cliché
-  ("I hope this email finds you well", "I am writing to express my interest", …).
-- At most **three** matched skills, all copied verbatim from the CV.
-- Exactly **one retry** with validation errors fed back; otherwise a deterministic
-  fallback is returned. A hallucinated skill can never reach the send path.
+| **Grounded AI** | The model writes only the body. Facts are checked against the parsed CV in code; prompts mark the CV as untrusted data, so instructions hidden inside a CV are ignored. |
+| **Gmail ownership** | After Google sign-in, a signed, expiring `HttpOnly` cookie binds the connected account to the browser that connected it. Nobody can send from, check, or disconnect someone else's Gmail by typing their address. |
+| **Undo window** | Nothing leaves during the first 10 seconds. Cancelling then costs nothing; the worker checks the cancel flag between every step. |
+| **Copy to self** | The sender gets the exact email the first company gets, marked `[Your copy]`, before anyone else does. |
+| **Human pacing** | Live sends are spaced by a random 8 to 15 seconds; the UI counts down to the next one. |
+| **Idempotent delivery** | `delivery_logs.idempotency_key = sha256(sender:recipient:date)` is unique in the database. A failed attempt can be retried and upgraded to `sent`; a duplicate send can't be recorded. |
+| **Cooldown + opt-out** | Recipients emailed by the same sender within `SEND_COOLDOWN_DAYS` are skipped. Companies can opt out from the footer; opt-outs apply mid-campaign. |
+| **Client IP trust** | `X-Forwarded-For` is read from the right, trusting only `TRUSTED_PROXY_HOPS` proxies, so rate limits can't be bypassed with a spoofed header. |
+| **Private demo outbox** | The sandbox outbox is readable only with the unguessable job id of your own run. |
+| **No innerHTML for untrusted text** | CV text and company names reach the DOM through `textContent` only. |
+| **Professional attachment** | The CV is attached as `First_Last_CV.pdf` and the From line carries your name. |
+| **Demo reliability** | Without a Gemini key, a deterministic mock client parses and writes. Demos and CI never touch the network. |
 
 ---
 
 ## Quickstart
 
-### 1. Docker (FastAPI + PostgreSQL)
+### Docker (FastAPI + PostgreSQL)
 
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost:8000>. Migrations run automatically on boot and
-`DEMO_MODE=true` means no Gmail or Gemini credentials are required.
+Open <http://localhost:8000>. Migrations run on boot and demo mode is on, so no
+Gmail or Gemini credentials are needed.
+
+### Local (no Docker)
+
+```bash
+pip install -r requirements.txt
+DEMO_MODE=true AI_MOCK_MODE=true uvicorn app.main:app --reload
+```
+
+Open <http://localhost:8000> and click **Use a sample CV instead**. Choose
+**Demo run** in step 3: every email lands in the demo outbox, where you can read
+exactly what each company would get.
+
+> Windows PowerShell: `$env:DEMO_MODE="true"; $env:AI_MOCK_MODE="true"` before
+> the `uvicorn` command.
+
+### Render keep-awake
+
+Render's free web services go to sleep after 15 minutes without traffic, and the
+first visit after that waits through a cold start. To keep the app awake, set up
+an uptime monitor such as UptimeRobot to ping `https://your-app.example/health`
+every 10 minutes. `/health` answers both GET and HEAD (UptimeRobot's free
+monitors send HEAD) and reads the company table, so each ping also counts as
+database activity. One service running all month fits inside Render's 750 free
+instance hours.
 
 ### Supabase keep-alive
 
 Free-tier Supabase projects pause after seven days without activity. Add an
-`APP_HEALTH_URL` repository secret containing your full database health URL,
-for example `https://your-app.example/health/db`. The
-`.github/workflows/keep-alive.yml` workflow pings it daily at 09:00 UTC (and can
-also be run manually) so the database stays active.
-
-### 2. Local sandbox demo (no Docker)
-
-```bash
-pip install -r requirements.txt && DEMO_MODE=true AI_MOCK_MODE=true uvicorn app.main:app --reload
-```
-
-Open <http://localhost:8000>, click **Use the demo CV**, and run a sandbox
-campaign — messages land in the in-memory outbox instead of real inboxes.
-
-> Windows PowerShell: set variables with
-> `$env:DEMO_MODE="true"; $env:AI_MOCK_MODE="true"` before the `uvicorn` command.
+`APP_HEALTH_URL` repository secret with your database health URL (for example
+`https://your-app.example/health/db`); `.github/workflows/keep-alive.yml` pings
+it daily.
 
 ---
 
 ## Configuration
 
-Copy `.env.example` to `.env` and adjust. Every value has a safe default; the
-ones that matter most:
+Copy `.env.example` to `.env`. Every value has a safe default; the ones that
+matter most:
 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | `sqlite+aiosqlite:///...` locally, `postgresql+asyncpg://...` in Docker |
-| `GEMINI_API_KEY` | Enables live Gemini calls; empty = deterministic mock |
-| `GEMINI_MODEL` | Gemini model id for live parsing/drafting; ignored in demo/mock mode |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | Live Gemini parsing and writing; empty key = deterministic mock |
+| `GMAIL_OAUTH_ENABLED`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in for sending through the Gmail API |
+| `TOKEN_ENCRYPTION_KEY` | Fernet key encrypting stored refresh tokens (required for OAuth) |
+| `SESSION_SECRET` | Signs the Gmail session cookie (falls back to the token key) |
+| `UNDO_WINDOW_SECONDS` | Seconds before anything is sent (default `10`) |
+| `SEND_DELAY_MIN_SECONDS` / `SEND_DELAY_MAX_SECONDS` | Random spacing between live sends (default `8` to `15`) |
+| `TRUSTED_PROXY_HOPS` | Proxies in front of the app (`1` on Render, `0` when exposed directly) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allowlist |
-| `MAX_UPLOADS_PER_IP_PER_HOUR` | CSV/XLSX company-list upload limit per IP (default `15`) |
-| `TOKEN_ENCRYPTION_KEY` | Fernet key encrypting stored OAuth refresh tokens |
-| `DEMO_MODE` | Forces mock AI + sandbox transport for safe demos |
 | `COMPANIES_CSV_PATH` | Company directory CSV; defaults to the fictional sample |
 
 Generate a token key:
@@ -166,23 +189,30 @@ Generate a token key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
+**Gmail API note.** The `gmail.send` scope is a sensitive scope. Until the
+Google Cloud OAuth app is verified, it stays in testing mode: up to 100 named
+test users, and refresh tokens expire after 7 days.
+
 ---
 
 ## Project layout
 
 ```
 app/
-  main.py             FastAPI routes, SSE stream, campaign orchestration
-  security.py         PDF validation, sanitization, rate limiting
-  mailer.py           Campaign worker: suppression, cooldown, dispatch
-  models.py           SQLAlchemy models (campaigns, logs, outbox, tokens)
-  database.py         Async route engines + sync worker engine
-  seed.py             Idempotent CSV company seeding
-  ai/                 Two-stage grounded pipeline (extraction, cache, schemas, client)
-  adapters/           Sandbox / SMTP / Gmail OAuth transports
-  static/index.html   Single-page UI with human-in-the-loop AI drafts
+  main.py             Routes, SSE stream, campaign start, asset cache-busting
+  mailer.py           Worker: undo window, copy to self, guardrails, pacing
+  security.py         PDF validation, sanitization, rate limits
+  oauth_flow.py       Google consent flow + signed Gmail session cookie
+  templates_engine.py {company} rendering, attachment naming
+  ai/
+    pipeline.py       Parse → write → check → retry → fallback
+    slop.py           The anti-slop checker
+    gemini.py         Gemini client + deterministic mock
+    schemas.py        ParsedCV / DraftedEmail
+  adapters/           Sandbox / SMTP / Gmail API transports
+  static/             index.html, app.css, app.js, self-hosted Inter
 alembic/              Schema migrations
-tests/                Pytest suite (unit + API integration)
+tests/                138 tests: checker, pipeline, worker, API, OAuth
 ```
 
 ---
@@ -195,19 +225,17 @@ python -m ruff check .
 python -m pytest -q
 ```
 
-CI runs both on every push and pull request across Python 3.12 and 3.13
-(`.github/workflows/ci.yml`).
+CI runs both on every push and pull request (`.github/workflows/ci.yml`).
 
 ---
 
-## Data & privacy notes
+## Data and privacy
 
-- `companies.sample.csv` contains only fictional companies on reserved
-  `.example` domains; it exists so the demo has realistic tech stacks.
-- `*.pdf`, `uploads/`, `legacy/`, `*.db`, and `.env*` are ignored by Git and
-  Docker. Do not commit real CVs, API keys, or recipient lists.
-- `TOKEN_ENCRYPTION_KEY` is required before enabling `GMAIL_OAUTH_ENABLED`;
-  OAuth refresh tokens are never stored in plaintext.
+- The CV file is never stored. It's parsed in memory and attached only to the
+  emails you send.
+- `companies.sample.csv` contains fictional companies on reserved `.example`
+  domains. Real recipient lists, CVs, keys and `.env` files are git-ignored.
+- OAuth refresh tokens are encrypted at rest with Fernet.
 
 ## License
 
