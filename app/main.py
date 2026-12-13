@@ -262,6 +262,13 @@ def serve_index():
     return html_text.replace("?v=__ASSET_VERSION__", f"?v={_asset_version()}")
 
 
+@app.get("/privacy", response_class=HTMLResponse)
+def serve_privacy():
+    """Privacy policy; Google's OAuth consent screen links here."""
+    html_text = (STATIC_DIR / "privacy.html").read_text(encoding="utf-8")
+    return html_text.replace("?v=__ASSET_VERSION__", f"?v={_asset_version()}")
+
+
 @app.get("/api/companies")
 async def api_get_companies():
     companies = await get_all_companies()
