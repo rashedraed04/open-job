@@ -86,3 +86,26 @@ def test_pool_kwargs_are_empty_for_sqlite():
     from app.database import _pool_kwargs
 
     assert _pool_kwargs(is_sqlite=True) == {}
+
+
+def test_datetime_defaults_match_naive_timestamp_columns():
+    """Columns are TIMESTAMP WITHOUT TIME ZONE, so values must be naive UTC.
+
+    asyncpg (production Postgres) refuses a timezone-aware datetime for such a
+    column, which made every campaign start fail with a 500. SQLite does not
+    care, so this checks the contract directly instead of relying on a DB.
+    """
+    from sqlalchemy import DateTime
+
+    from app.models import Base
+
+    checked = 0
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            if not isinstance(column.type, DateTime) or column.default is None:
+                continue
+            assert column.type.timezone is False, f"{table.name}.{column.name}"
+            value = column.default.arg(None)
+            assert value.tzinfo is None, f"{table.name}.{column.name} default is tz-aware"
+            checked += 1
+    assert checked >= 5

@@ -17,6 +17,15 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase
 
 
+def utc_now() -> datetime:
+    """Current UTC time as a naive datetime.
+
+    Every DateTime column is TIMESTAMP WITHOUT TIME ZONE. asyncpg refuses a
+    timezone-aware value for those, so all stored times are naive UTC.
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -58,7 +67,7 @@ class SuppressedEmail(Base):
     email = Column(String(255), unique=True, nullable=False, index=True)
     reason = Column(Text, nullable=True)
     created_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime, default=utc_now, nullable=False
     )
 
 
@@ -73,7 +82,7 @@ class Campaign(Base):
     sent = Column(Integer, default=0, nullable=False)
     failed = Column(Integer, default=0, nullable=False)
     created_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime, default=utc_now, nullable=False
     )
 
 
@@ -91,7 +100,7 @@ class DeliveryLog(Base):
     error_message = Column(Text, nullable=True)
     idempotency_key = Column(String(255), unique=True, nullable=False)
     created_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime, default=utc_now, nullable=False
     )
 
 
@@ -114,7 +123,7 @@ class SandboxOutbox(Base):
     mime_valid = Column(Boolean, default=True, nullable=False)
     error_message = Column(Text, nullable=True)
     created_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime, default=utc_now, nullable=False
     )
 
 
@@ -128,5 +137,5 @@ class OAuthToken(Base):
     encrypted_refresh_token = Column(Text, nullable=False)
     scopes = Column(Text, nullable=True)
     updated_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime, default=utc_now, nullable=False
     )
