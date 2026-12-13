@@ -120,6 +120,12 @@ def test_api_health(test_client):
     assert data["companies_loaded"] == 61
 
 
+def test_api_health_answers_head_for_uptime_monitors(test_client):
+    """UptimeRobot's free monitors send HEAD; a 405 would read as downtime."""
+    res = test_client.head("/health")
+    assert res.status_code == 200
+
+
 def test_api_companies(test_client):
     res = test_client.get("/api/companies")
     assert res.status_code == 200

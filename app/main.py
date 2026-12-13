@@ -218,7 +218,8 @@ def _company_payload(company: Company) -> dict[str, Any]:
     }
 
 
-@app.get("/health")
+# HEAD as well as GET: uptime monitors such as UptimeRobot send HEAD requests.
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health_check():
     companies = await get_all_companies()
     return {

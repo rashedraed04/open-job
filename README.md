@@ -146,6 +146,16 @@ exactly what each company would get.
 > Windows PowerShell: `$env:DEMO_MODE="true"; $env:AI_MOCK_MODE="true"` before
 > the `uvicorn` command.
 
+### Render keep-awake
+
+Render's free web services go to sleep after 15 minutes without traffic, and the
+first visit after that waits through a cold start. To keep the app awake, set up
+an uptime monitor such as UptimeRobot to ping `https://your-app.example/health`
+every 10 minutes. `/health` answers both GET and HEAD (UptimeRobot's free
+monitors send HEAD) and reads the company table, so each ping also counts as
+database activity. One service running all month fits inside Render's 750 free
+instance hours.
+
 ### Supabase keep-alive
 
 Free-tier Supabase projects pause after seven days without activity. Add an
