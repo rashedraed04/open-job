@@ -556,6 +556,16 @@ def test_client_ip_ignores_spoofed_forwarded_for():
 
 # ── 15. UI ──────────────────────────────────────────────────────────────────
 
+def test_privacy_page_covers_what_google_review_checks(test_client):
+    resp = test_client.get("/privacy")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+    page = resp.text
+    assert "__ASSET_VERSION__" not in page
+    for phrase in ("gmail.send", "Limited Use", "Disconnect", "myaccount.google.com/permissions"):
+        assert phrase in page, phrase
+
+
 def test_index_wires_the_three_step_flow(test_client):
     html = test_client.get("/").text
     for hook in ('data-step="1"', 'data-step="2"', 'data-step="3"', "/static/app.js", "/static/app.css"):
@@ -570,6 +580,7 @@ def test_index_wires_the_three_step_flow(test_client):
     assert "innerHTML = data" not in script.text
 
     assert test_client.get("/static/fonts/inter-latin-var.woff2").status_code == 200
+    assert 'href="/privacy"' in html
     for page in (html, script.text):
         assert "I hope this email finds you well" not in page
 
