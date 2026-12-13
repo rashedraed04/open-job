@@ -33,6 +33,26 @@ _AUTH_HELP = (
 )
 
 
+def _connect_help(host: str, port: int) -> str:
+    """Explain a failed SMTP connection without blaming the user's password."""
+    from app import config
+
+    message = (
+        f"This server could not reach Gmail's mail server ({host}:{port}), "
+        "so your App Password was not checked. The host this app runs on "
+        "blocks outgoing email connections."
+    )
+    oauth_ready = (
+        config.GMAIL_OAUTH_ENABLED
+        and config.GOOGLE_OAUTH_CLIENT_ID
+        and config.GOOGLE_OAUTH_CLIENT_SECRET
+        and config.TOKEN_ENCRYPTION_KEY
+    )
+    if oauth_ready:
+        return message + " Use Connect Gmail instead: it sends without this connection."
+    return message + " Sending with an App Password will not work here."
+
+
 def clean_app_password(password: str) -> str:
     """Gmail app passwords may contain spaces; strip all whitespace."""
     return "".join((password or "").split())
@@ -166,10 +186,7 @@ class SmtpGmailAdapter(EmailDeliveryAdapter):
             return False, _AUTH_HELP
         except (smtplib.SMTPConnectError, TimeoutError, OSError) as exc:
             logger.error("SMTP connection error: %s", exc)
-            return False, (
-                f"Could not connect to {self.host}:{self.port}. "
-                "If hosted on cloud, ensure outbound port 587 is not blocked."
-            )
+            return False, _connect_help(self.host, self.port)
         except Exception as exc:
             logger.error("Unexpected SMTP error: %s", exc)
             return False, f"Email verification failed: {exc}"
