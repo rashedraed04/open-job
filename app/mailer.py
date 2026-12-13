@@ -21,7 +21,7 @@ from app.config import (
 )
 from app.database import sync_session_factory
 from app.jobs import CampaignJob, JobStatus
-from app.models import CampaignStatus, DeliveryLog, DeliveryStatus, SuppressedEmail
+from app.models import CampaignStatus, DeliveryLog, DeliveryStatus, SuppressedEmail, utc_now
 from app.templates_engine import render_for_company, sanitize_multiline, sanitize_single_line
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ def _is_suppressed(session, email: str) -> bool:
 def _is_within_cooldown(session, sender: str, recipient: str) -> bool:
     """True if a successful delivery to this (sender, recipient) pair already
     exists within the cooldown window."""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=SEND_COOLDOWN_DAYS)
+    cutoff = utc_now() - timedelta(days=SEND_COOLDOWN_DAYS)
     row = (
         session.query(DeliveryLog)
         .filter(

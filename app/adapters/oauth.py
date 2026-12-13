@@ -1,7 +1,6 @@
 """Gmail OAuth2 adapter and encrypted token storage."""
 
 import time
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.adapters.base import DeliveryResult, EmailDeliveryAdapter
@@ -35,7 +34,7 @@ class OAuthTokenStore:
 
     def save(self, email: str, refresh_token: str, scopes: Optional[str] = None) -> None:
         from app.database import sync_session_factory
-        from app.models import OAuthToken
+        from app.models import OAuthToken, utc_now
 
         normalized_email = (email or "").strip().lower()
         factory = self.session_factory or sync_session_factory
@@ -44,7 +43,7 @@ class OAuthTokenStore:
         with factory() as s:
             row = s.query(OAuthToken).filter(OAuthToken.email == normalized_email).first()
             encrypted = fernet.encrypt(refresh_token.encode("utf-8")).decode("utf-8")
-            updated_at = datetime.now(timezone.utc)
+            updated_at = utc_now()
             if row is None:
                 s.add(
                     OAuthToken(
