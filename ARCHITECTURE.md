@@ -1,9 +1,7 @@
 # OpenJobJo: architecture and codebase guide
 
-> A technical reference so a developer or coding assistant can understand the
-> codebase, data flows, schema, invariants and hosting constraints without
-> re-reading every file. Product truth lives in `PRODUCT.md`; the visual system
-> in `DESIGN.md`.
+> How the code is organised: data flows, database schema, the rules that must
+> not break, and hosting constraints.
 
 ---
 

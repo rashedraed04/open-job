@@ -100,7 +100,7 @@ def test_oauth_login_redirect_respects_proxy_headers(monkeypatch):
             "/api/oauth/google/login?email_hint=User@gmail.com&popup=1",
             headers={
                 "x-forwarded-proto": "https",
-                "x-forwarded-host": "reachtech.onrender.com",
+                "x-forwarded-host": "openjobjo.example.com",
             },
             follow_redirects=False,
         )
@@ -110,7 +110,7 @@ def test_oauth_login_redirect_respects_proxy_headers(monkeypatch):
         qs = parse_qs(parsed.query)
         assert parsed.netloc == "accounts.google.com"
         assert qs["client_id"] == ["test-client-id"]
-        assert qs["redirect_uri"] == ["https://reachtech.onrender.com/api/oauth/google/callback"]
+        assert qs["redirect_uri"] == ["https://openjobjo.example.com/api/oauth/google/callback"]
         assert qs["access_type"] == ["offline"]
         assert qs["prompt"] == ["consent"]
         assert qs["login_hint"] == ["User@gmail.com"]
