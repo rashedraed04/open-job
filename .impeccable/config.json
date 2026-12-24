@@ -8,51 +8,6 @@
         "value": "inter",
         "createdAt": "2026-12-12T20:42:06.075Z",
         "reason": "Agent: the user-chosen canon direction contract pins Inter (self-hosted, strict scale)"
-      },
-      {
-        "rule": "cramped-padding",
-        "value": "*",
-        "files": [
-          ".impeccable/mocks/decision/*.html"
-        ],
-        "createdAt": "2026-12-12T20:42:06.259Z",
-        "reason": "Agent: throwaway direction-decision sketches, not shipped UI"
-      },
-      {
-        "rule": "hero-eyebrow-chip",
-        "value": "*",
-        "files": [
-          ".impeccable/mocks/decision/*.html"
-        ],
-        "createdAt": "2026-12-12T20:42:06.431Z",
-        "reason": "Agent: throwaway direction-decision sketches, not shipped UI"
-      },
-      {
-        "rule": "low-contrast",
-        "value": "*",
-        "files": [
-          ".impeccable/mocks/decision/*.html"
-        ],
-        "createdAt": "2026-12-12T20:42:06.644Z",
-        "reason": "Agent: throwaway direction-decision sketches, not shipped UI"
-      },
-      {
-        "rule": "repeating-stripes-gradient",
-        "value": "*",
-        "files": [
-          ".impeccable/mocks/decision/*.html"
-        ],
-        "createdAt": "2026-12-12T20:42:06.843Z",
-        "reason": "Agent: throwaway direction-decision sketches, not shipped UI"
-      },
-      {
-        "rule": "design-system-font",
-        "value": "*",
-        "files": [
-          ".impeccable/mocks/decision/*.html"
-        ],
-        "createdAt": "2026-12-12T20:46:49.703Z",
-        "reason": "Agent: throwaway direction-decision sketches, each in its own unchosen font; not shipped UI"
       }
     ]
   }
