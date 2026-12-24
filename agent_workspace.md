@@ -70,7 +70,7 @@ excluded from Git and Docker builds.
 | `TOKEN_ENCRYPTION_KEY` | unset | Fernet key for OAuth token encryption (`FERNET_KEY` alias) |
 | `DEMO_MODE` | `false` | Force mock AI + sandbox mode for safe demos |
 | `GEMINI_API_KEY` | unset | Enables live Gemini calls; unset = deterministic mock |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model for parsing/drafting |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model for parsing/drafting |
 | `AI_MOCK_MODE` | `false` | Force deterministic mock responses |
 | `AI_REQUESTS_PER_HOUR` | `40` | Per-IP/session AI rate limit |
 | `AI_PARSE_CACHE_TTL_SECONDS` | `86400` | CV parse cache lifetime |

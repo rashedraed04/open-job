@@ -103,7 +103,13 @@ DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 # Model id for live CV parsing and drafting. Ignored when DEMO_MODE or
 # AI_MOCK_MODE is enabled.
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# minimal | low | medium | high. "low" is faster but drops project details from
+# CVs. Set it empty for models without thinking levels (Gemini 2.5 and older).
+GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip()
+# Per-attempt timeout, and total attempts when Gemini is overloaded.
+GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "15"))
+GEMINI_MAX_ATTEMPTS = int(os.getenv("GEMINI_MAX_ATTEMPTS", "5"))
 # Force deterministic mock responses for demos / offline tests.
 AI_MOCK_MODE = os.getenv("AI_MOCK_MODE", "false").lower() in ("1", "true", "yes")
 AI_REQUESTS_PER_HOUR = int(os.getenv("AI_REQUESTS_PER_HOUR", "40"))
