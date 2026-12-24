@@ -78,7 +78,7 @@ app/
   security.py         PDF validation, sanitization, SimpleRateLimiter
   oauth_flow.py       Google consent flow, state cookie, signed Gmail session
   templates_engine.py sanitize_*, render_for_company, cv_attachment_name
-  sandbox.py          Sample CV (fictional Layla Haddad) builder, outbox pruning
+  sandbox.py          Sample CV (Cristiano Ronaldo, made-up details) builder, outbox pruning
   ai/
     extraction.py     PyMuPDF text + SHA-256; ScannedPDFError
     cache.py          Thread-safe TTL cache for parsed CVs

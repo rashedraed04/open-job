@@ -6,10 +6,10 @@ DEMO_COMPANY_COUNT = 6
 
 # A fictional, text-based CV. Contact details use reserved example values.
 _SAMPLE_LINES = [
-    ("Layla Haddad", 20, 72),
+    ("Cristiano Ronaldo", 20, 72),
     ("Backend Developer", 11, 96),
     ("Computer Science student, University of Jordan. Graduating June 2027.", 10, 114),
-    ("layla.haddad@example.com  |  079 555 0142  |  github.com/laylahaddad", 10, 130),
+    ("cristiano.ronaldo@example.com  |  079 555 0142  |  github.com/cristiano-ronaldo-sample", 10, 130),
     ("SKILLS", 11, 162),
     ("Python, FastAPI, PostgreSQL, React, Docker, Git", 10, 178),
     ("PROJECTS", 11, 210),

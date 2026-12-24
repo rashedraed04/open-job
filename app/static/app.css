@@ -213,6 +213,12 @@ input, textarea { caret-color: var(--accent); }
 :root[data-theme="dark"] .theme-toggle .i-moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .i-sun { display: block; }
 
+/* Theme change: revealTheme() in app.js grows the new page as a circle over the
+   old one, so the browser's default cross-fade is off. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-reveal, .theme-reveal *, .theme-reveal *::before, .theme-reveal *::after { transition: none !important; }
+
 /* ── Page column ─────────────────────────────────────────────────────── */
 .page { max-width: 1088px; margin: 0 auto; padding: 32px 24px 48px; }
 

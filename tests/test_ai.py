@@ -360,10 +360,10 @@ def test_mock_client_is_deterministic_and_passes_the_checker():
     from app.sandbox import build_sample_cv_pdf
 
     parsed, _, _ = parse_cv_bytes(build_sample_cv_pdf(), client=MockGeminiClient())
-    assert parsed.email == "layla.haddad@example.com"
+    assert parsed.email == "cristiano.ronaldo@example.com"
     assert parsed.phone == "079 555 0142"
     assert parsed.level == "student"
-    assert "github.com/laylahaddad" in parsed.links
+    assert "github.com/cristiano-ronaldo-sample" in parsed.links
 
     for tone in ("concise", "warm", "formal"):
         first = write_email(parsed, tone, client=MockGeminiClient())
