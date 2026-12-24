@@ -327,7 +327,7 @@ White 12px sheet, max 440px, 24px padding, the system's only shadow, entering wi
 - **Do** set every count, score and time in tabular numerals.
 - **Do** animate with 120ms colour changes and 180–200ms rise-and-fade arrivals on cubic-bezier(0.16, 1, 0.3, 1), and remove all motion (including the drain bar) under reduced motion.
 - **Do** draw icons as 16px inline SVG outlines at 1.6 stroke.
-- **Do** keep the Lightfall ground neutral (white or grey streaks, slate glow) and give any text that sits directly on it a solid Ground patch. Tune it only in `LOOK` in `app/static/lightfall.js`.
+- **Do** keep the Lightfall ground neutral (black streaks in light mode, white streaks with a slate glow in dark mode) and give any text that sits directly on it a solid Ground patch. Tune it only in `LOOK` in `app/static/lightfall.js`.
 
 ### Don't:
 - **Don't** use blue for progress fills, headings or decoration; progress and the undo drain are Ink.

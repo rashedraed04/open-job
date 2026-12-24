@@ -37,7 +37,7 @@
   };
   const LOOK = {
     dark: { ...BASE, opacity: 0.75, colors: ['#ffffff'], backgroundColor: '#94a3b8', lightMode: false },
-    light: { ...BASE, opacity: 0.4, colors: ['#ffffff'], backgroundColor: '#94a3b8', lightMode: true }
+    light: { ...BASE, opacity: 1, colors: ['#ffffff'], backgroundColor: '#94a3b8', lightMode: true }
   };
 
   const MAX_COLORS = 8;
@@ -290,7 +290,7 @@ void main() {
     chroma = pow(chroma, vec3(1.35));
     chroma /= max(max(chroma.r, max(chroma.g, chroma.b)), 1e-4);
     float saturation = 1.0 - min(chroma.r, min(chroma.g, chroma.b));
-    chroma = mix(vec3(0.3), chroma, smoothstep(0.08, 0.35, saturation));
+    chroma = mix(vec3(0.0), chroma, smoothstep(0.08, 0.35, saturation));
     outColor = vec4(chroma * coverage, coverage);
   } else {
     vec3 color = clamp(mapped + grain, 0.0, 1.0) * mask;
