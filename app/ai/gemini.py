@@ -8,7 +8,15 @@ from pydantic import BaseModel
 
 from app.ai.schemas import DraftedEmail, ParsedCV
 from app.ai.slop import _TECH_RE
-from app.config import AI_MOCK_MODE, DEMO_MODE, GEMINI_API_KEY, GEMINI_MODEL
+from app.config import (
+    AI_MOCK_MODE,
+    DEMO_MODE,
+    GEMINI_API_KEY,
+    GEMINI_MAX_ATTEMPTS,
+    GEMINI_MODEL,
+    GEMINI_THINKING_LEVEL,
+    GEMINI_TIMEOUT_SECONDS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -196,11 +204,25 @@ class GeminiClient:
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         from google import genai
+        from google.genai import types
 
         key = api_key or GEMINI_API_KEY
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
-        self._client = genai.Client(api_key=key)
+        # Retry overload errors, but not 429: a used-up quota will not recover
+        # within a few seconds and retrying only burns more of it.
+        self._client = genai.Client(
+            api_key=key,
+            http_options=types.HttpOptions(
+                timeout=GEMINI_TIMEOUT_SECONDS * 1000,
+                retry_options=types.HttpRetryOptions(
+                    attempts=GEMINI_MAX_ATTEMPTS,
+                    initial_delay=1.0,
+                    max_delay=6.0,
+                    http_status_codes=[500, 502, 503, 504],
+                ),
+            ),
+        )
         self.model = model or GEMINI_MODEL
 
     def generate(
@@ -211,6 +233,11 @@ class GeminiClient:
     ) -> Tuple[BaseModel, int]:
         from google.genai import types
 
+        thinking = (
+            types.ThinkingConfig(thinking_level=GEMINI_THINKING_LEVEL.upper())
+            if GEMINI_THINKING_LEVEL
+            else None
+        )
         response = self._client.models.generate_content(
             model=self.model,
             contents=prompt,
@@ -219,6 +246,7 @@ class GeminiClient:
                 response_schema=schema,
                 system_instruction=system_instruction,
                 temperature=0.2,
+                thinking_config=thinking,
             ),
         )
 

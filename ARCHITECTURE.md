@@ -225,7 +225,9 @@ Do not break these when changing the code:
 | `COMPANIES_CSV_PATH` | `./companies.sample.csv` | Seed CSV. |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | CORS allowlist. |
 | `DEMO_MODE` / `AI_MOCK_MODE` | `false` | Force the mock AI client. |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | `""` / `gemini-3.8-flash` | Live AI. Empty key = mock. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | `""` / `gemini-3.5-flash-lite` | Live AI. Empty key = mock. |
+| `GEMINI_THINKING_LEVEL` | `medium` | Empty = omit (Gemini 2.5 and older). |
+| `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` | `15` / `5` | Per-attempt timeout; total tries on overload. |
 | `AI_REQUESTS_PER_HOUR` | `40` | Parse + write limit per IP. |
 | `AI_PARSE_CACHE_TTL_SECONDS` / `AI_MAX_CV_CHARS` | `86400` / `24000` | Parse cache and input cap. |
 | `UNDO_WINDOW_SECONDS` | `10` | Nothing is sent before this elapses. |
