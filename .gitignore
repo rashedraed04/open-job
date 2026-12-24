@@ -39,6 +39,9 @@ env/
 uploads/
 temp/
 
+# Real company directory (the repo is public; only the sample CSV is tracked)
+/companies.csv
+
 # Legacy scripts & personal files
 legacy/
 send_automation.py
