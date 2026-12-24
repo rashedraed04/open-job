@@ -89,7 +89,7 @@ def test_gmail_session_tokens_are_signed_and_expire(monkeypatch):
 def test_oauth_login_requires_enabled(monkeypatch):
     monkeypatch.setattr(config, "GMAIL_OAUTH_ENABLED", False)
     with TestClient(app) as client:
-        res = client.get("/api/oauth/google/login", follow_redirects=False)
+        res = client.get("/api/oauth/google/login?consent=1", follow_redirects=False)
         assert res.status_code == 400
 
 
@@ -97,7 +97,7 @@ def test_oauth_login_redirect_respects_proxy_headers(monkeypatch):
     _enable_oauth(monkeypatch)
     with TestClient(app) as client:
         res = client.get(
-            "/api/oauth/google/login?email_hint=User@gmail.com&popup=1",
+            "/api/oauth/google/login?email_hint=User@gmail.com&popup=1&consent=1",
             headers={
                 "x-forwarded-proto": "https",
                 "x-forwarded-host": "openjobjo.example.com",
@@ -163,7 +163,7 @@ def test_oauth_callback_exchanges_code_stores_encrypted_token_and_disconnects(mo
     monkeypatch.setattr("app.oauth_flow.httpx.AsyncClient", _FakeAsyncClient)
 
     with TestClient(app) as client:
-        login_res = client.get("/api/oauth/google/login?popup=1", follow_redirects=False)
+        login_res = client.get("/api/oauth/google/login?popup=1&consent=1", follow_redirects=False)
         state = parse_qs(urlparse(login_res.headers["location"]).query)["state"][0]
         client.cookies.set(OAUTH_STATE_COOKIE, state)
 
@@ -183,12 +183,41 @@ def test_oauth_callback_exchanges_code_stores_encrypted_token_and_disconnects(mo
         assert res.json()["disconnected"] is False
         assert store.load(target_email.lower()) == "refresh-secret-999"
 
+    revoked = []
+
+    def fake_revoke(url, data, timeout):
+        # Google needs the token, so our copy must still exist at this point.
+        assert store.load(target_email.lower()) == "refresh-secret-999"
+        revoked.append((url, data["token"]))
+        return httpx.Response(200)
+
+    monkeypatch.setattr("app.oauth_flow.httpx.post", fake_revoke)
     with TestClient(app) as client:
         client.cookies.set(GMAIL_SESSION_COOKIE, create_gmail_session(target_email.lower()))
         disc_res = client.post("/api/oauth/google/disconnect")
         assert disc_res.status_code == 200
         assert disc_res.json()["disconnected"] is True
+        assert disc_res.json()["revoked"] is True
         assert store.load(target_email.lower()) is None
+    assert revoked == [("https://oauth2.googleapis.com/revoke", "refresh-secret-999")]
+
+
+def test_disconnect_deletes_the_token_even_when_google_is_unreachable(monkeypatch):
+    key = _enable_oauth(monkeypatch)
+    email = f"offline-{uuid.uuid4().hex}@gmail.com"
+    store = OAuthTokenStore(fernet_key=key)
+    store.save(email, "refresh-token")
+
+    def unreachable(*args, **kwargs):
+        raise httpx.ConnectError("no network")
+
+    monkeypatch.setattr("app.oauth_flow.httpx.post", unreachable)
+    with TestClient(app) as client:
+        client.cookies.set(GMAIL_SESSION_COOKIE, create_gmail_session(email))
+        res = client.post("/api/oauth/google/disconnect")
+    assert res.status_code == 200
+    assert res.json()["disconnected"] is True and res.json()["revoked"] is False
+    assert store.load(email) is None
 
 
 def test_oauth_callback_rejects_missing_gmail_send_scope(monkeypatch):
@@ -217,7 +246,7 @@ def test_oauth_callback_rejects_missing_gmail_send_scope(monkeypatch):
     monkeypatch.setattr("app.oauth_flow.httpx.AsyncClient", _MissingScopeClient)
 
     with TestClient(app) as client:
-        login_res = client.get("/api/oauth/google/login?popup=1", follow_redirects=False)
+        login_res = client.get("/api/oauth/google/login?popup=1&consent=1", follow_redirects=False)
         state = parse_qs(urlparse(login_res.headers["location"]).query)["state"][0]
         client.cookies.set(OAUTH_STATE_COOKIE, state)
 

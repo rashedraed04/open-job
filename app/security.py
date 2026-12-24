@@ -67,6 +67,11 @@ class SimpleRateLimiter:
             else:
                 records.pop(ip, None)
 
+    def purge_expired(self) -> None:
+        """Forget client IPs whose last request is outside the rate-limit window."""
+        for records in (self._campaigns, self._sandbox_campaigns, self._ai, self._uploads, self._lints):
+            self._cleanup(records)
+
     def can_start_campaign(self, ip: str) -> Tuple[bool, str]:
         self._cleanup(self._campaigns)
 

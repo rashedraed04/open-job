@@ -28,6 +28,8 @@ from app.templates_engine import cv_attachment_name, render_for_company, sanitiz
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
 
+CONSENT = {"consent": "true"}
+
 # One reviewed email, as the UI submits it after step 2.
 EMAIL = {
     "subject": "Junior backend application: Python, Sender Name",
@@ -147,7 +149,7 @@ def test_api_config_describes_the_flow(test_client):
 # ── 7. Campaign start, cancel, SSE stream ───────────────────────────────────
 
 @patch("smtplib.SMTP")
-def test_api_campaign_start_and_cancel(mock_smtp, test_client):
+def test_api_campaign_start_and_cancel(mock_smtp, test_client, smtp_enabled):
     _reset_rate_limiter()
     mock_server = MagicMock()
     mock_smtp.return_value = mock_server
@@ -180,7 +182,7 @@ def test_api_campaign_start_and_cancel(mock_smtp, test_client):
 
 
 @patch("smtplib.SMTP")
-def test_api_campaign_stream(mock_smtp, test_client):
+def test_api_campaign_stream(mock_smtp, test_client, smtp_enabled):
     _reset_rate_limiter()
     mock_server = MagicMock()
     mock_smtp.return_value = mock_server
@@ -236,7 +238,7 @@ def test_suppressed_company_hidden_from_listing(test_client):
 # ── 9. Suppressed email skipped at route level ──────────────────────────────
 
 @patch("smtplib.SMTP")
-def test_suppressed_email_filtered_from_campaign(mock_smtp, test_client):
+def test_suppressed_email_filtered_from_campaign(mock_smtp, test_client, smtp_enabled):
     """If a company is suppressed, it's filtered out of company selection."""
     _reset_rate_limiter()
     mock_server = MagicMock()
@@ -265,7 +267,7 @@ def test_suppressed_email_filtered_from_campaign(mock_smtp, test_client):
 # ── 10. Cooldown / dedup blocking ───────────────────────────────────────────
 
 @patch("smtplib.SMTP")
-def test_duplicate_send_blocked_within_cooldown(mock_smtp, test_client):
+def test_duplicate_send_blocked_within_cooldown(mock_smtp, test_client, smtp_enabled):
     """
     After successfully sending to a recipient, a second campaign to the
     same recipient from the same sender within the cooldown window should
@@ -430,7 +432,7 @@ def test_cv_parse_endpoint_extracts_and_caches(test_client, monkeypatch):
     )
 
     first = test_client.post(
-        "/api/cv/parse", files={"cv_file": ("rana.pdf", pdf, "application/pdf")}
+        "/api/cv/parse", data=CONSENT, files={"cv_file": ("rana.pdf", pdf, "application/pdf")}
     )
     assert first.status_code == 200, first.text
     first_data = first.json()
@@ -438,7 +440,7 @@ def test_cv_parse_endpoint_extracts_and_caches(test_client, monkeypatch):
     assert first_data["cached"] is False
 
     second = test_client.post(
-        "/api/cv/parse", files={"cv_file": ("rana.pdf", pdf, "application/pdf")}
+        "/api/cv/parse", data=CONSENT, files={"cv_file": ("rana.pdf", pdf, "application/pdf")}
     )
     assert second.status_code == 200
     assert second.json()["cached"] is True
@@ -456,6 +458,7 @@ def test_cv_parse_rejects_scanned_pdf(test_client):
 
     res = test_client.post(
         "/api/cv/parse",
+        data=CONSENT,
         files={"cv_file": ("scan.pdf", blank_pdf, "application/pdf")},
     )
     assert res.status_code == 422
@@ -486,7 +489,7 @@ def test_ai_email_endpoint_returns_checked_email(test_client, monkeypatch):
 
     res = test_client.post(
         "/api/ai/email",
-        json={"parsed": parsed.model_dump(), "tone": "warm", "goal": "junior"},
+        json={"parsed": parsed.model_dump(), "tone": "warm", "goal": "junior", "consent": True},
     )
     assert res.status_code == 200, res.text
     data = res.json()
@@ -586,7 +589,7 @@ def test_index_wires_the_three_step_flow(test_client):
 
 
 def test_dark_is_the_default_theme_and_a_saved_choice_wins(test_client):
-    for path in ("/", "/privacy"):
+    for path in ("/", "/privacy", "/terms"):
         page = test_client.get(path).text
         assert '<html lang="en" data-theme="dark">' in page, path
         assert 'localStorage.getItem("ojj-theme")' in page, path
@@ -597,7 +600,7 @@ def test_dark_is_the_default_theme_and_a_saved_choice_wins(test_client):
 
 
 def test_background_is_wired_on_every_page(test_client):
-    for path in ("/", "/privacy"):
+    for path in ("/", "/privacy", "/terms"):
         page = test_client.get(path).text
         assert 'id="lightfall"' in page, path
         assert "/static/lightfall.js?v=" in page, path
@@ -618,6 +621,7 @@ def test_cv_parse_uses_deterministic_mock_without_api_key(test_client, monkeypat
 
     res = test_client.post(
         "/api/cv/parse",
+        data=CONSENT,
         files={
             "cv_file": ("demo.pdf", build_sample_cv_pdf(), "application/pdf")
         },

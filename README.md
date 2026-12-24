@@ -157,7 +157,8 @@ exactly what each company would get.
 
 Render's free instances block outbound SMTP, so the Gmail App Password option
 can't connect there. Use **Connect Gmail** (Google sign-in), which sends over
-HTTPS. App Passwords work locally and on hosts that allow port 587.
+HTTPS. App Passwords are off by default; set `SMTP_APP_PASSWORD_ENABLED=true` to
+use them locally or on a host that allows port 587.
 
 ### Render keep-awake
 
@@ -196,6 +197,9 @@ matter most:
 | `SEND_DELAY_MIN_SECONDS` / `SEND_DELAY_MAX_SECONDS` | Random spacing between live sends (default `8` to `15`) |
 | `TRUSTED_PROXY_HOPS` | Proxies in front of the app (`1` on Render, `0` when exposed directly) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allowlist |
+| `OPERATOR_NAME` / `PRIVACY_CONTACT_EMAIL` | Who runs this copy; shown on `/privacy` and `/terms` (set both in production) |
+| `GEMINI_BILLING_ENABLED` | Set to `true` only with Gemini billing on; it changes the disclosure on `/privacy` |
+| `DATA_RETENTION_DAYS` | Days before campaign records are deleted (default `30`) |
 | `COMPANIES_CSV_PATH` | Company directory CSV; defaults to the fictional sample |
 
 Generate a token key:
@@ -213,9 +217,9 @@ users see depends on the OAuth app's status in Google Cloud:
   after clicking through Google's "unverified app" warning.
 - **Verified:** no warning and no user cap.
 
-Publishing needs a privacy policy URL. The app serves one at `/privacy`; replace
-the contact address and hosting details in `app/static/privacy.html` if you run
-your own copy.
+Publishing needs a privacy policy URL. The app serves one at `/privacy` and terms
+at `/terms`, in English and Arabic. If you run your own copy, set `OPERATOR_NAME`
+and `PRIVACY_CONTACT_EMAIL`, and edit both pages if you host it elsewhere.
 
 ---
 
@@ -229,6 +233,9 @@ app/
   company_upload.py   CSV/XLSX company lists
   security.py         PDF validation, sanitization, rate limits
   oauth_flow.py       Google consent flow + signed Gmail session cookie
+  retention.py        Deletes expired records on a timer
+  legal.py            Fills in /privacy and /terms from configuration
+  suppress.py         Command that blocks a company's address
   templates_engine.py {company} rendering, attachment naming
   ai/
     pipeline.py       Parse → write → check → retry → fallback
@@ -236,10 +243,10 @@ app/
     gemini.py         Gemini client + deterministic mock
     schemas.py        ParsedCV / DraftedEmail
   adapters/           Sandbox / SMTP / Gmail API transports
-  static/             index.html, privacy.html, app.css, app.js,
+  static/             index.html, privacy.html, terms.html, app.css, app.js,
                       lightfall.js (animated background), self-hosted Inter
 alembic/              Schema migrations
-tests/                146 tests: checker, pipeline, worker, API, OAuth
+tests/                174 tests: checker, pipeline, worker, API, OAuth
 ```
 
 ---
@@ -263,7 +270,14 @@ CI runs both on every push and pull request (`.github/workflows/ci.yml`).
   hours.
 - Each live send is logged: sender, recipient, subject, the first 200 characters
   of the body, and the result. This is what enforces the cooldown.
-- The full policy is at [`/privacy`](https://open-job.onrender.com/privacy).
+- Nothing is read until the visitor ticks a consent box, and Gmail has its own.
+  The server enforces both.
+- Expired records are deleted automatically: send logs and campaign records after
+  30 days, demo emails after 24 hours, Gmail tokens after 30 days or on
+  **Disconnect**, which also cancels the access at Google.
+- A company that opts out is blocked with `python -m app.suppress <email>`.
+- The full policy is at [`/privacy`](https://open-job.onrender.com/privacy) and
+  the terms are at [`/terms`](https://open-job.onrender.com/terms).
 - `companies.sample.csv` contains fictional companies on reserved `.example`
   domains. Real recipient lists, CVs, keys and `.env` files are git-ignored.
 - OAuth refresh tokens are encrypted at rest with Fernet.

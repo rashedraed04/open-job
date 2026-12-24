@@ -115,6 +115,14 @@
           </div>
         </div>
 
+        <label class="check-row consent">
+          <input type="checkbox" id="cvConsent">
+          <span class="consent-text">
+            <span>I agree that OpenJobJo reads my CV to write my email, and that Google Gemini, Render and Supabase process my data outside Jordan, where protection may be weaker. I can withdraw anytime. I accept the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy policy</a>.</span>
+            <span lang="ar" dir="rtl">أوافق على أن يقرأ OpenJobJo سيرتي الذاتية لكتابة رسالتي، وأن تعالج Google Gemini وRender وSupabase بياناتي خارج الأردن، حيث قد تكون الحماية أقل. يمكنني سحب موافقتي في أي وقت. أقبل <a href="/terms?lang=ar" target="_blank">الشروط</a> وقرأت <a href="/privacy?lang=ar" target="_blank">سياسة الخصوصية</a>.</span>
+          </span>
+        </label>
+
         <div class="alert" id="s1Error" role="alert" hidden style="margin-top:12px"></div>
 
         <div id="parsedBox" hidden>
@@ -331,13 +339,20 @@
                     <button class="link link-quiet" id="disconnectBtn" type="button">Disconnect</button>
                   </div>
                   <div id="oauthOff">
-                    <button class="btn btn-secondary" id="connectBtn" type="button" style="width:100%">
+                    <label class="check-row consent">
+                      <input type="checkbox" id="gmailConsent">
+                      <span class="consent-text">
+                        <span>I agree that OpenJobJo sends the emails I approve from my Gmail, and keeps an encrypted access token and a send log outside Jordan (Render, Supabase). <a href="/privacy" target="_blank">Privacy</a> · <a href="/terms" target="_blank">Terms</a></span>
+                        <span lang="ar" dir="rtl">أوافق على أن يرسل OpenJobJo الرسائل التي أعتمدها من حسابي على Gmail، وأن يحتفظ برمز وصول مشفّر وسجل إرسال خارج الأردن (Render وSupabase). <a href="/privacy?lang=ar" target="_blank">الخصوصية</a> · <a href="/terms?lang=ar" target="_blank">الشروط</a></span>
+                      </span>
+                    </label>
+                    <button class="btn btn-secondary" id="connectBtn" type="button" style="width:100%" disabled>
                       <svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Connect Gmail
                     </button>
                     <p class="hint" style="margin-top:6px">Google asks you to allow sending only. OpenJobJo can't read your inbox.</p>
                   </div>
                 </div>
-                <details class="adv" id="appPwBox">
+                <details class="adv" id="appPwBox" hidden>
                   <summary id="appPwSummary">Use an App Password instead</summary>
                   <div style="display:grid;gap:10px">
                     <div class="field"><label for="pwEmail">Gmail address</label><input class="input" id="pwEmail" type="email" autocomplete="email" maxlength="120"></div>
@@ -412,6 +427,8 @@
 <footer class="footer">
   <span>OpenJobJo</span>
   <a href="/privacy">Privacy</a>
+  <a href="/terms">Terms</a>
+  <a href="/privacy#opt-out">Companies: how to opt out</a>
   <span class="spacer" aria-hidden="true"></span>
   <span>Built by <a class="maker" href="https://rashed-raed.me" target="_blank" rel="noopener">Rashed Raed</a></span>
   <a href="https://github.com/rashedraed04/open-job" target="_blank" rel="noopener">Source code</a>

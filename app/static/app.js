@@ -162,6 +162,46 @@
     ...extra,
   });
 
+  // ── Consent ───────────────────────────────────────────────────────────────
+  // No CV data leaves the browser until the box is ticked. A file chosen before
+  // that waits here and is read as soon as the visitor agrees. The answer is
+  // kept for this tab only, so it survives the trip to Google's sign-in page.
+
+  const CONSENT_KEY = "ojj-consent";
+  let afterConsent = null;
+
+  function hasConsent() {
+    return $("#cvConsent").checked;
+  }
+
+  function requireConsent(message, next) {
+    if (hasConsent()) return true;
+    afterConsent = next;
+    goStep(1, { focus: false });
+    showAlert($("#s1Error"), message, "info");
+    $("#cvConsent").focus();
+    return false;
+  }
+
+  function wireConsent() {
+    const box = $("#cvConsent");
+    try { box.checked = sessionStorage.getItem(CONSENT_KEY) === "1"; } catch { box.checked = false; }
+    box.addEventListener("change", () => {
+      try {
+        if (box.checked) sessionStorage.setItem(CONSENT_KEY, "1");
+        else sessionStorage.removeItem(CONSENT_KEY);
+      } catch { /* private mode: ask again next time */ }
+      const next = afterConsent;
+      afterConsent = null;
+      if (!box.checked) return;
+      if (next) { hideAlert($("#s1Error")); next(); }
+    });
+
+    const gmail = $("#gmailConsent");
+    gmail.checked = false; // some browsers restore ticked boxes on reload
+    gmail.addEventListener("change", () => { $("#connectBtn").disabled = !gmail.checked; });
+  }
+
   // ── Steps ─────────────────────────────────────────────────────────────────
 
   function canReach(step) {
@@ -228,6 +268,7 @@
       showAlert($("#s1Error"), `That file is ${formatBytes(file.size)}. The limit is 5 MB; export it again with smaller images.`);
       return;
     }
+    if (!requireConsent(`Tick the box above and we'll read ${file.name}.`, () => acceptFile(file))) return;
     state.cvFile = file;
     $("#drop").hidden = true;
     $("#fileBox").hidden = false;
@@ -239,6 +280,7 @@
 
     const form = new FormData();
     form.append("cv_file", file, file.name);
+    form.append("consent", hasConsent() ? "true" : "false");
     try {
       const data = await api("/api/cv/parse", { method: "POST", body: form });
       // Re-attaching the same person's CV (e.g. after resuming a saved draft)
@@ -337,6 +379,7 @@
 
   async function writeEmail({ keepPrevious = false, reason = "" } = {}) {
     if (!state.parsed || state.writing) return;
+    if (!requireConsent("Tick the box above and we'll write your email.", () => { goStep(2); writeEmail({ keepPrevious, reason }); })) return;
     if (keepPrevious && state.body) {
       state.previous = { subject: state.subject, body: state.body, tone: state.tone, facts: state.facts, source: state.source, lint: state.lint };
     }
@@ -349,6 +392,7 @@
         tone: state.tone,
         goal: state.goal,
         note: $("#noteInput").value.trim(),
+        consent: hasConsent(),
       });
       state.subject = data.subject || "";
       state.body = data.body || "";
@@ -894,7 +938,19 @@
     return Boolean(state.oauth.enabled && state.oauth.configured);
   }
 
+  // App Passwords are off unless the server turns them on.
+  function appPasswordAllowed() {
+    return Boolean(state.config.smtp_app_password_enabled);
+  }
+
+  function canSendLive() {
+    return oauthReady() || appPasswordAllowed();
+  }
+
   function renderMode() {
+    const liveInput = $('input[name="mode"][value="live"]');
+    liveInput.disabled = !canSendLive();
+    if (liveInput.disabled && liveInput.checked) $('input[name="mode"][value="sandbox"]').checked = true;
     state.mode = ($('input[name="mode"]:checked') || {}).value || "sandbox";
     const live = state.mode === "live";
     $("#liveExtra").hidden = !live;
@@ -904,6 +960,7 @@
     $("#oauthOff").hidden = state.oauth.connected;
     $("#oauthEmail").textContent = state.oauth.email || "";
     const pwBox = $("#appPwBox");
+    pwBox.hidden = !appPasswordAllowed();
     if (!ready) {
       pwBox.open = true;
       $("#appPwSummary").textContent = "Gmail App Password";
@@ -923,7 +980,7 @@
   }
 
   function usingAppPassword() {
-    return state.mode === "live" && (!oauthReady() || ($("#appPwBox").open && $("#pwPass").value.trim()));
+    return state.mode === "live" && appPasswordAllowed() && (!oauthReady() || ($("#appPwBox").open && $("#pwPass").value.trim()));
   }
 
   function liveSenderReady() {
@@ -975,11 +1032,12 @@
   }
 
   function connectGmail() {
-    const url = "/api/oauth/google/login?popup=1";
+    if (!$("#gmailConsent").checked) return;
+    const url = "/api/oauth/google/login?popup=1&consent=1";
     const popup = window.open(url, "openjobjo-oauth", "width=520,height=660");
     if (!popup) {
       saveDraft();
-      window.location.href = "/api/oauth/google/login?popup=0";
+      window.location.href = "/api/oauth/google/login?popup=0&consent=1";
     }
   }
 
@@ -997,6 +1055,8 @@
   async function disconnectGmail() {
     try {
       await api("/api/oauth/google/disconnect", { method: "POST" });
+      $("#gmailConsent").checked = false; // connecting again needs a new yes
+      $("#connectBtn").disabled = true;
     } catch (err) {
       showAlert($("#s3Error"), err.message);
     }
@@ -1491,6 +1551,7 @@
 
   function wire() {
     wireTheme();
+    wireConsent();
 
     // Stepper + back buttons
     for (const btn of $$("[data-goto]")) {
@@ -1576,6 +1637,7 @@
       if (canReach(3)) {
         goStep(3);
         const live = $('input[name="mode"][value="live"]');
+        if (live.disabled) return;
         live.checked = true;
         renderMode();
         live.focus();
@@ -1601,7 +1663,9 @@
     if (config.status === "fulfilled") {
       state.config = { ...state.config, ...config.value };
       state.oauth = config.value.oauth || state.oauth;
-      $("#liveDesc").textContent = `Real emails from your own Gmail, one company every ${state.config.send_delay.min}–${state.config.send_delay.max} seconds.`;
+      $("#liveDesc").textContent = !canSendLive()
+        ? "Not set up on this server. The demo run shows exactly what each company would get."
+        : `Real emails from your own Gmail, one company every ${state.config.send_delay.min}–${state.config.send_delay.max} seconds.`;
     }
     if (companies.status === "fulfilled") {
       state.companies = companies.value.companies || [];
@@ -1617,14 +1681,16 @@
     renderCompanies();
 
     const draft = offerDraft();
-    $("#resumeBtn").addEventListener("click", () => draft && resumeDraft(draft));
+    $("#resumeBtn").addEventListener("click", () => {
+      if (draft && requireConsent("Tick the box above to continue your draft.", () => resumeDraft(draft))) resumeDraft(draft);
+    });
     $("#discardBtn").addEventListener("click", () => {
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       $("#resumeBox").hidden = true;
     });
 
     if (oauthReturn) {
-      if (draft) resumeDraft(draft, 3);
+      if (draft && requireConsent("Tick the box above to continue your draft.", () => resumeDraft(draft, 3))) resumeDraft(draft, 3);
       if (params.get("oauth_error")) {
         showAlert($("#s3Error"), params.get("oauth_error"));
       } else if (draft) {

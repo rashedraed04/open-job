@@ -27,19 +27,23 @@ class TTLCache:
     def set(self, key: str, value: Any) -> None:
         now = time.time()
         with self._lock:
-            if len(self._items) >= self.max_entries:
-                # Drop expired entries first, then the oldest one.
-                expired = [
-                    k
-                    for k, (created, _) in self._items.items()
-                    if now - created > self.ttl_seconds
-                ]
-                for k in expired:
-                    self._items.pop(k, None)
-                if len(self._items) >= self.max_entries:
-                    oldest = min(self._items, key=lambda k: self._items[k][0])
-                    self._items.pop(oldest, None)
+            self._drop_expired(now)
+            if key not in self._items and len(self._items) >= self.max_entries:
+                oldest = min(self._items, key=lambda k: self._items[k][0])
+                self._items.pop(oldest, None)
             self._items[key] = (now, value)
+
+    def purge_expired(self) -> int:
+        """Drop every entry past its TTL. Without this, an entry nobody asks
+        for again would stay in memory until the cache filled up."""
+        with self._lock:
+            return self._drop_expired(time.time())
+
+    def _drop_expired(self, now: float) -> int:
+        expired = [k for k, (created, _) in self._items.items() if now - created > self.ttl_seconds]
+        for k in expired:
+            self._items.pop(k, None)
+        return len(expired)
 
     def clear(self) -> None:
         with self._lock:

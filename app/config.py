@@ -22,7 +22,15 @@ COMPANIES_CSV_PATH = Path(
 MAX_CV_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_MIME_TYPES = ["application/pdf"]
 
+# Who runs this copy of the app. Shown on /privacy and /terms, where the law
+# requires a named contact for data requests and company opt-outs.
+OPERATOR_NAME = os.getenv("OPERATOR_NAME", "").strip()
+PRIVACY_CONTACT_EMAIL = os.getenv("PRIVACY_CONTACT_EMAIL", "").strip()
+
 # SMTP settings
+# Gmail App Passwords grant full mailbox access, so this path is off unless a
+# local or development copy turns it on. Google sign-in is the live transport.
+SMTP_APP_PASSWORD_ENABLED = os.getenv("SMTP_APP_PASSWORD_ENABLED", "false").lower() in ("1", "true", "yes")
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "25"))
@@ -72,6 +80,15 @@ ALLOWED_ORIGINS = _parse_origins(
 # Duplicate-send cooldown window (days)
 SEND_COOLDOWN_DAYS = int(os.getenv("SEND_COOLDOWN_DAYS", "30"))
 
+# Data retention (app/retention.py). Send logs live for SEND_COOLDOWN_DAYS and
+# Gmail tokens for GMAIL_SESSION_TTL_SECONDS; these cover the rest. /privacy
+# prints the configured values, so changing one changes the policy text too.
+DATA_RETENTION_DAYS = int(os.getenv("DATA_RETENTION_DAYS", "30"))  # campaign rows (client IP)
+SANDBOX_OUTBOX_TTL_SECONDS = int(os.getenv("SANDBOX_OUTBOX_TTL_SECONDS", "86400"))
+RETENTION_CLEANUP_INTERVAL_SECONDS = max(
+    1.0, float(os.getenv("RETENTION_CLEANUP_INTERVAL_SECONDS", "600"))
+)
+
 # Delivery retry policy (transient failures only)
 SEND_MAX_RETRIES = int(os.getenv("SEND_MAX_RETRIES", "3"))
 SEND_RETRY_BASE_SECONDS = float(os.getenv("SEND_RETRY_BASE_SECONDS", "1.0"))
@@ -110,6 +127,10 @@ GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip()
 # Per-attempt timeout, and total attempts when Gemini is overloaded.
 GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "15"))
 GEMINI_MAX_ATTEMPTS = int(os.getenv("GEMINI_MAX_ATTEMPTS", "5"))
+# Google may use text sent on Gemini's unpaid tier to improve its products, and
+# people may review it. Set to true only when billing is enabled for the API
+# key: it switches the disclosure on /privacy.
+GEMINI_BILLING_ENABLED = os.getenv("GEMINI_BILLING_ENABLED", "false").lower() in ("1", "true", "yes")
 # Force deterministic mock responses for demos / offline tests.
 AI_MOCK_MODE = os.getenv("AI_MOCK_MODE", "false").lower() in ("1", "true", "yes")
 AI_REQUESTS_PER_HOUR = int(os.getenv("AI_REQUESTS_PER_HOUR", "40"))

@@ -165,13 +165,22 @@ def test_fernet_key_required():
         OAuthTokenStore(fernet_key=None).save("s@gmail.com", "x")
 
 
-def test_factory_refuses_oauth_when_disabled(monkeypatch):
+def test_factory_refuses_oauth_when_disabled(monkeypatch, smtp_enabled):
     from app.adapters import factory
     from app.adapters.smtp import SmtpGmailAdapter
 
     monkeypatch.setattr(factory, "GMAIL_OAUTH_ENABLED", False)
     adapter = factory.build_adapter("live", sender_email="a@gmail.com", app_password="abcd efgh ijkl mnop")
     assert isinstance(adapter, SmtpGmailAdapter)
+
+
+def test_factory_refuses_app_passwords_unless_enabled(monkeypatch):
+    from app import config
+    from app.adapters import factory
+
+    monkeypatch.setattr(config, "SMTP_APP_PASSWORD_ENABLED", False)
+    with pytest.raises(ValueError, match="SMTP_APP_PASSWORD_ENABLED"):
+        factory.build_adapter("live", sender_email="a@gmail.com", app_password="abcd efgh ijkl mnop")
 
 
 def test_factory_selects_oauth_when_enabled_and_password_missing(monkeypatch):

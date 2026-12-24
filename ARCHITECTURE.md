@@ -21,12 +21,12 @@ The AI never sees company data.
 * **AI:** PyMuPDF text extraction; `google-genai` structured JSON output
   (`response_schema`), with a deterministic offline `MockGeminiClient`.
 * **Delivery:** adapter pattern: `SandboxAdapter` (DB outbox), `SmtpGmailAdapter`
-  (App Password, STARTTLS 587), `GmailOAuthAdapter` (Gmail REST API over HTTPS,
+  (App Password, STARTTLS 587, off by default), `GmailOAuthAdapter` (Gmail REST API over HTTPS,
   Fernet-encrypted refresh tokens).
 * **Frontend:** `app/static/index.html` + `app.css` + `app.js`, vanilla JS, no
   build step, self-hosted Inter. Served at `/` with a content-hash `?v=` on the
   asset URLs.
-* **Quality:** pytest (146 tests), ruff, GitHub Actions CI, Docker.
+* **Quality:** pytest (174 tests), ruff, GitHub Actions CI, Docker.
 
 ---
 
@@ -38,7 +38,7 @@ flowchart TD
     JOBS -->|"SSE"| UI
 
     subgraph API["FastAPI · app/main.py"]
-        R1["GET / · /health · /health/db · /api/config · /api/companies"]
+        R1["GET / · /privacy · /terms · /health · /health/db · /api/config · /api/companies"]
         R2["POST /api/cv/parse · /api/ai/email · /api/email/lint"]
         R3["POST /api/campaigns/start · /cancel · GET /stream · GET /{id}"]
         R4["/api/oauth/google/login · callback · status · disconnect"]
@@ -52,6 +52,7 @@ flowchart TD
     JOBS --> WORKER["run_campaign_worker · app/mailer.py (daemon thread)"]
     WORKER --> GUARD["undo window · suppression · cooldown · idempotency"]
     GUARD --> ADAPTERS["Sandbox · SMTP · Gmail API"]
+    RET["Retention timer · app/retention.py"] -->|"sync sessions"| DB
     API -->|"async sessions"| DB[("SQLite / PostgreSQL")]
     WORKER -->|"sync sessions"| DB
 ```
@@ -74,7 +75,10 @@ app/
   jobs.py             CampaignJob state machine, SSE subscriber fan-out
   mailer.py           Worker: undo wait → copy to sender → per-company send
   security.py         PDF validation, sanitization, SimpleRateLimiter
-  oauth_flow.py       Google consent flow, state cookie, signed Gmail session
+  oauth_flow.py       Google consent flow, token revocation, signed Gmail session
+  retention.py        Deletes expired rows and RAM entries (startup + timer)
+  legal.py            Fills /privacy and /terms in from config; POLICY_VERSION
+  suppress.py         `python -m app.suppress`: record a company opt-out
   templates_engine.py sanitize_*, render_for_company, cv_attachment_name
   sandbox.py          Sample CV (Cristiano Ronaldo, made-up details) builder, outbox pruning
   ai/
@@ -85,10 +89,11 @@ app/
     pipeline.py       parse_cv_bytes, write_email, compose_email, fallback
     slop.py           The anti-slop checker (lint_email)
   adapters/           base, factory, mime (From display name), sandbox, smtp, oauth
-  static/             index.html, app.css, app.js, fonts/inter-latin-var.woff2
+  static/             index.html, privacy.html, terms.html, app.css, app.js, fonts/inter-latin-var.woff2
 alembic/versions/     initial schema; sandbox_outbox + oauth_tokens; company_id nullable
 tests/                test_ai, test_worker, test_app, test_sandbox_api, test_oauth_flow,
-                      test_company_upload(_api), test_adapters, test_jobs, test_models
+                      test_company_upload(_api), test_adapters, test_jobs, test_models,
+                      test_compliance (legal pages, consent, retention, opt-outs)
 ```
 
 ---
@@ -107,7 +112,7 @@ twin. On SQLite, `lifespan()` runs `create_all`; on PostgreSQL, run
 | Table | Key columns | Purpose |
 | :--- | :--- | :--- |
 | `companies` | `email` UNIQUE, `tech_stack` JSON, `city`, `is_active` | Curated targets. Not used by the AI. |
-| `suppressed_emails` | `email` UNIQUE, `reason` | Opt-outs. Checked when listing and before every send. |
+| `suppressed_emails` | `email` UNIQUE, `reason` | Opt-outs. Checked when listing and before every send. Never purged. |
 | `campaigns` | `mode`, `status`, `total`, `sent`, `failed` | Durable history of each run. |
 | `delivery_logs` | `idempotency_key` UNIQUE, `status`, `company_id` (nullable for uploaded companies) | Live-mode audit log, cooldown source, daily idempotency. |
 | `sandbox_outbox` | `job_id` idx, `subject`, `body`, `cv_filename`, `mime_valid` | Demo deliveries, readable only by job id. Pruned to 500 rows. |
@@ -123,24 +128,25 @@ Enums: `CampaignStatus` (pending, running, completed, cancelled, failed),
 | Method and path | Behavior |
 | :--- | :--- |
 | `GET /` | Serves `index.html` with `?v=__ASSET_VERSION__` replaced by a hash of `app.js` + `app.css`. |
+| `GET /privacy`, `GET /terms` | Bilingual pages (`?lang=ar` opens Arabic). Operator, contact and retention periods come from config. |
 | `GET /static/*` | `app/static` (CSS, JS, font). |
 | `GET /health`, `GET /health/db` | Liveness; DB `SELECT 1` (503 when unreachable). |
-| `GET /api/config` | `company_count`, `undo_seconds`, `send_delay {min,max}`, `word_limit`, `tones`, `oauth` status for this browser. |
+| `GET /api/config` | `company_count`, `undo_seconds`, `send_delay {min,max}`, `word_limit`, `tones`, `oauth` status for this browser, `smtp_app_password_enabled`. |
 | `GET /api/companies` | Active, non-suppressed companies: `id, name, email, city`. |
 | `POST /api/companies/upload` | CSV/XLSX → session companies with negative ids; stats for invalid, duplicate, opted-out rows. Rate-limited. |
-| `POST /api/cv/parse` | Validates the PDF, returns `{cv_hash, cached, parsed, goal}`. 422 for scanned PDFs. AI rate limit. |
-| `POST /api/ai/email` | `{parsed, tone, goal, note}` → `{subject, body, tone, goal, source: "ai"|"fallback", attempts, facts[], lint}`. AI rate limit. |
+| `POST /api/cv/parse` | Form: `cv_file, consent`. 400 without consent. Validates the PDF, returns `{cv_hash, cached, parsed, goal}`. 422 for scanned PDFs. AI rate limit. |
+| `POST /api/ai/email` | `{parsed, tone, goal, note, consent}` (400 without consent) → `{subject, body, tone, goal, source: "ai"|"fallback", attempts, facts[], lint}`. AI rate limit. |
 | `POST /api/email/lint` | `{subject, body, parsed?}` → `{score, words, word_limit, issues[], checks[]}`. No AI call. 413 above 500/8000 chars; own rate limit. |
-| `POST /api/campaigns/start` | Form: `subject, body, sender_name, sender_email, app_password, mode, company_ids, custom_companies, send_copy, cv_file`. Refuses `block` lint findings (400). Live + OAuth requires the Gmail session cookie (401 otherwise). Returns `{job_id, total, status: "queued", undo_seconds, starts_at, attachment, sender}`. |
+| `POST /api/campaigns/start` | Form: `subject, body, sender_name, sender_email, app_password, mode, company_ids, custom_companies, send_copy, cv_file`. Refuses `block` lint findings (400). Live + OAuth requires the Gmail session cookie (401 otherwise). App Passwords get a 400 unless `SMTP_APP_PASSWORD_ENABLED`. Returns `{job_id, total, status: "queued", undo_seconds, starts_at, attachment, sender}`. |
 | `GET /api/campaigns/{id}/stream` | SSE: `init` (job dict), `copy`, `progress` (`company, email, status, error, sent, failed, skipped, next_in`), `finished`; keepalive every 15 s. |
 | `POST /api/campaigns/{id}/cancel` | Cancels; during the undo window nothing has been sent. |
 | `GET /api/campaigns/{id}` | Polling fallback (`job.to_dict()`, last 20 log lines). |
 | `GET /api/sandbox/outbox?job_id=` | Demo deliveries for one run; `job_id` is required (400 without). |
 | `GET /api/sandbox/sample-cv` | The fictional sample CV PDF. |
-| `GET /api/oauth/google/login` | Starts consent (popup or redirect). |
+| `GET /api/oauth/google/login` | Starts Google sign-in (popup or redirect). 400 without `consent=1`. |
 | `GET /api/oauth/google/callback` | Stores the encrypted token, sets the signed `ojj_gmail` session cookie, notifies the opener with `postMessage`. |
 | `GET /api/oauth/google/status` | Status for the account in **this browser's** cookie only. |
-| `POST /api/oauth/google/disconnect` | Deletes this browser's token and cookie. |
+| `POST /api/oauth/google/disconnect` | Revokes the token at Google (best effort, 5 s), then deletes it and the cookie. |
 
 ---
 
@@ -185,6 +191,43 @@ Enums: `CampaignStatus` (pending, running, completed, cancelled, failed),
 3. The UI pre-lists every recipient and resolves rows top-down from SSE events;
    after a demo run it loads `/api/sandbox/outbox?job_id=`.
 
+### Consent
+Jordan's PDPL (Law 24 of 2023) wants explicit consent before processing, per
+purpose, and before data leaves the country. There are two unticked boxes: one
+before the CV is read, one before Gmail is connected. The server enforces both
+(`_require_consent`) and logs the purpose and `POLICY_VERSION`, with no personal
+data. The browser keeps the CV answer in `sessionStorage`, for that tab only.
+
+### Retention
+`app/retention.py` runs at startup and every `RETENTION_CLEANUP_INTERVAL_SECONDS`
+in one asyncio task, which `lifespan` stops before disposing the engine.
+
+| Data | Deleted after |
+| :--- | :--- |
+| `oauth_tokens` | `GMAIL_SESSION_TTL_SECONDS` from `updated_at` (set on connect, like the cookie), or on disconnect |
+| `delivery_logs` | `SEND_COOLDOWN_DAYS` (whole rows: past the cooldown nothing reads them) |
+| `campaigns` | `DATA_RETENTION_DAYS`; surviving child rows get `campaign_id = NULL` first |
+| `sandbox_outbox` | `SANDBOX_OUTBOX_TTL_SECONDS`, or beyond the newest 500 rows |
+| Parsed CVs, finished jobs, rate-limit IPs (RAM) | `AI_PARSE_CACHE_TTL_SECONDS`, `JOB_TTL_SECONDS`, 1 hour |
+
+Uploads stay in RAM: `main.py` raises Starlette's 1 MB spool limit above the CV
+limit, because larger files would otherwise be written to a temp file.
+
+### Company opt-outs
+Companies write to `PRIVACY_CONTACT_EMAIL` (the footer and `/privacy#opt-out`
+say how). Check the request comes from the company, then run
+`python -m app.suppress hr@company.com --reason "Asked by email"`. It writes to
+the database in `DATABASE_URL` and prints which host that is. Without a shell,
+use the Supabase SQL editor:
+
+```sql
+INSERT INTO suppressed_emails (email, reason, created_at)
+VALUES (lower('hr@company.com'), 'Asked by email', now() AT TIME ZONE 'utc')
+ON CONFLICT (email) DO NOTHING;
+```
+
+There is no public opt-out endpoint on purpose: anyone could block any company.
+
 ---
 
 ## 7. Invariants
@@ -212,6 +255,11 @@ Do not break these when changing the code:
    entries from the right of `X-Forwarded-For`.
 10. **One worker.** `JobManager`, the rate limiter and the parse cache live in
     RAM: run `uvicorn --workers 1` unless they move to Redis.
+11. **Consent first.** Nothing that carries CV data or starts Google sign-in runs
+    without `_require_consent`.
+12. **The policy matches the code.** New stored data needs a retention rule in
+    `retention.py`, a row in both languages of `privacy.html`, and a new
+    `POLICY_VERSION`.
 
 ---
 
@@ -226,12 +274,17 @@ Do not break these when changing the code:
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | `""` / `gemini-3.5-flash-lite` | Live AI. Empty key = mock. |
 | `GEMINI_THINKING_LEVEL` | `medium` | Empty = omit (Gemini 2.5 and older). |
 | `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` | `15` / `5` | Per-attempt timeout; total tries on overload. |
+| `GEMINI_BILLING_ENABLED` | `false` | Which Gemini data-use disclosure `/privacy` shows. `true` only with billing on. |
+| `OPERATOR_NAME` / `PRIVACY_CONTACT_EMAIL` | unset | Named on `/privacy` and `/terms`. Required in production; startup warns without them. |
+| `DATA_RETENTION_DAYS` | `30` | Life of `campaigns` rows. |
+| `SANDBOX_OUTBOX_TTL_SECONDS` / `RETENTION_CLEANUP_INTERVAL_SECONDS` | `86400` / `600` | Life of demo emails; cleanup timer. |
 | `AI_REQUESTS_PER_HOUR` | `40` | Parse + write limit per IP. |
 | `AI_PARSE_CACHE_TTL_SECONDS` / `AI_MAX_CV_CHARS` | `86400` / `24000` | Parse cache and input cap. |
 | `UNDO_WINDOW_SECONDS` | `10` | Nothing is sent before this elapses. |
 | `SEND_DELAY_MIN_SECONDS` / `SEND_DELAY_MAX_SECONDS` | `8` / `15` | Random spacing of live sends. |
-| `SEND_COOLDOWN_DAYS` | `30` | Per sender/recipient cooldown. |
+| `SEND_COOLDOWN_DAYS` | `30` | Per sender/recipient cooldown, and life of `delivery_logs`. |
 | `SEND_MAX_RETRIES` / `SEND_RETRY_BASE_SECONDS` | `3` / `1.0` | Transient-error backoff. |
+| `SMTP_APP_PASSWORD_ENABLED` | `false` | Allows Gmail App Passwords (local/dev). Off: the API refuses them and the UI hides them. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_TIMEOUT` | `smtp.gmail.com` / `587` / `25` | App Password path. |
 | `GMAIL_OAUTH_ENABLED`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OAUTH_REDIRECT_URI` | off | Google sign-in. |
 | `TOKEN_ENCRYPTION_KEY` | unset | Fernet key for refresh tokens (required for OAuth). |
@@ -247,7 +300,7 @@ Do not break these when changing the code:
 
 ## 9. Status and next steps
 
-* `python -m pytest -q`: 146 passed. `python -m ruff check .`: clean.
+* `python -m pytest -q`: 174 passed. `python -m ruff check .`: clean.
 * Verified against live Gemini: CV parsing and email writing return clean,
   checker-passing output. (The `level` field is a plain string in the schema
   because Gemini rejects an empty string inside an enum.)

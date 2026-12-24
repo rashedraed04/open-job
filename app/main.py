@@ -23,6 +23,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import select, text
+from starlette.formparsers import MultiPartParser
 
 from app import config
 from app.adapters import factory as delivery_factory
@@ -55,6 +56,7 @@ from app.config import (
 )
 from app.database import DATABASE_IS_SQLITE, async_session_factory, engine
 from app.jobs import JobStatus, job_manager
+from app.legal import POLICY_VERSION, render_legal_page
 from app.mailer import run_campaign_worker
 from app.models import Base, CampaignStatus, SandboxOutbox, SuppressedEmail
 from app.oauth_flow import (
@@ -70,8 +72,10 @@ from app.oauth_flow import (
     read_gmail_session,
     render_oauth_callback_html,
     request_is_https,
+    revoke_google_access,
     verify_oauth_state,
 )
+from app.retention import cleanup_loop, run_cleanup
 from app.sandbox import DEMO_SENDER_EMAIL, SAMPLE_CV_FILENAME, build_sample_cv_pdf
 from app.security import PDFValidationError, rate_limiter, validate_pdf_content
 from app.seed import seed_companies_from_csv
@@ -88,6 +92,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("app")
 
+# Uploads above 1 MB normally spill into a temporary file on disk. Keep every CV
+# we accept in memory, as the privacy policy promises.
+MultiPartParser.spool_max_size = config.MAX_CV_SIZE_BYTES + 1024 * 1024
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -98,9 +106,21 @@ async def lifespan(app: FastAPI):
             await conn.run_sync(Base.metadata.create_all)
     # Seed companies from CSV
     await seed_companies_from_csv()
+    if not config.PRIVACY_CONTACT_EMAIL or not config.OPERATOR_NAME:
+        logger.warning("Set OPERATOR_NAME and PRIVACY_CONTACT_EMAIL: /privacy must name who to contact.")
+    await run_cleanup()
+    stop_cleanup = asyncio.Event()
+    cleanup_task = asyncio.create_task(cleanup_loop(stop_cleanup))
     logger.info("Application initialized (SQLite bootstrap=%s)", DATABASE_IS_SQLITE)
-    yield
-    await engine.dispose()
+    try:
+        yield
+    finally:
+        stop_cleanup.set()
+        try:
+            await asyncio.wait_for(cleanup_task, timeout=5)
+        except asyncio.TimeoutError:
+            logger.warning("Retention cleanup was still running at shutdown")
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -265,8 +285,12 @@ def serve_index():
 @app.get("/privacy", response_class=HTMLResponse)
 def serve_privacy():
     """Privacy policy; Google's OAuth consent screen links here."""
-    html_text = (STATIC_DIR / "privacy.html").read_text(encoding="utf-8")
-    return html_text.replace("?v=__ASSET_VERSION__", f"?v={_asset_version()}")
+    return render_legal_page("privacy.html").replace("?v=__ASSET_VERSION__", f"?v={_asset_version()}")
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def serve_terms():
+    return render_legal_page("terms.html").replace("?v=__ASSET_VERSION__", f"?v={_asset_version()}")
 
 
 @app.get("/api/companies")
@@ -292,7 +316,22 @@ async def api_config(request: Request):
         "word_limit": MAX_WORDS,
         "tones": [{"id": key, "label": str(spec["label"])} for key, spec in TONES.items()],
         "oauth": oauth_status_summary(email=gmail_session_email(request)),
+        "smtp_app_password_enabled": config.SMTP_APP_PASSWORD_ENABLED,
     }
+
+
+def _require_consent(given: bool, purpose: str) -> None:
+    """Refuse to process personal data without the visitor's explicit consent.
+
+    Jordan's PDPL (Law 24 of 2023) wants it before processing, for each purpose,
+    and before data leaves the country. The browser asks; this enforces it.
+    """
+    if not given:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tick the consent box first. We can't use your data without your agreement.",
+        )
+    logger.info("Consent given: purpose=%s policy=%s", purpose, POLICY_VERSION)
 
 
 @app.post("/api/companies/upload")
@@ -359,6 +398,7 @@ class WriteEmailRequest(BaseModel):
     tone: Tone = "concise"
     goal: Optional[Goal] = None
     note: str = ""
+    consent: bool = False
 
 
 class LintRequest(BaseModel):
@@ -368,8 +408,13 @@ class LintRequest(BaseModel):
 
 
 @app.post("/api/cv/parse")
-async def api_cv_parse(request: Request, cv_file: UploadFile = File(...)):
+async def api_cv_parse(
+    request: Request,
+    cv_file: UploadFile = File(...),
+    consent: bool = Form(False),
+):
     """Stage 1: extract text and parse the CV into structured data (cached)."""
+    _require_consent(consent, "cv")
     ip = get_client_ip(request)
     can_use, reason = rate_limiter.can_use_ai(ip)
     if not can_use:
@@ -404,6 +449,8 @@ async def api_cv_parse(request: Request, cv_file: UploadFile = File(...)):
 @app.post("/api/ai/email")
 async def api_ai_email(req: WriteEmailRequest, request: Request):
     """Stage 2: write ONE email from the CV, checked by the anti-slop checker."""
+    # A saved draft reaches this without a parse, and it goes to Gemini too.
+    _require_consent(req.consent, "email")
     ip = get_client_ip(request)
     can_use, reason = rate_limiter.can_use_ai(ip)
     if not can_use:
@@ -451,7 +498,9 @@ def api_google_oauth_login(
     request: Request,
     email_hint: str = "",
     popup: bool = True,
+    consent: bool = False,
 ):
+    _require_consent(consent, "gmail")
     state = create_oauth_state(popup=popup)
     try:
         authorize_url = build_google_authorize_url(
@@ -529,12 +578,13 @@ async def api_google_oauth_callback(
 
 @app.post("/api/oauth/google/disconnect")
 def api_google_oauth_disconnect(request: Request):
-    """Forget this browser's Gmail connection and delete its stored token."""
+    """Revoke this browser's Gmail access at Google and delete its stored token."""
     email = gmail_session_email(request)
-    removed = False
+    removed = revoked = False
     if email:
+        revoked = revoke_google_access(email)  # needs the token, so before the delete
         removed = OAuthTokenStore(fernet_key=config.TOKEN_ENCRYPTION_KEY).delete(email)
-    response = JSONResponse({"success": True, "disconnected": removed, "email": email})
+    response = JSONResponse({"success": True, "disconnected": removed, "revoked": revoked, "email": email})
     response.delete_cookie(key=GMAIL_SESSION_COOKIE)
     return response
 
@@ -563,6 +613,17 @@ async def api_start_campaign(
     ip = get_client_ip(request)
     if mode not in ("live", "sandbox"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="mode must be 'live' or 'sandbox'.")
+    if mode == "live" and not config.SMTP_APP_PASSWORD_ENABLED:
+        if app_password.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="App Passwords are turned off here. Connect Gmail with Google to send.",
+            )
+        if not config.GMAIL_OAUTH_ENABLED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Live sending isn't set up on this server. You can still use the demo run.",
+            )
 
     job_manager.cleanup_expired()  # free slots held by stuck jobs first
     if mode == "sandbox":
