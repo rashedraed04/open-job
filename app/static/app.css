@@ -220,7 +220,7 @@ input, textarea { caret-color: var(--accent); }
 .theme-reveal, .theme-reveal *, .theme-reveal *::before, .theme-reveal *::after { transition: none !important; }
 
 /* ── Page column ─────────────────────────────────────────────────────── */
-.page { max-width: 1088px; margin: 0 auto; padding: 32px 24px 48px; }
+.page { max-width: 1088px; margin: 0 auto; padding: 32px 24px 20px; }
 
 /* Stepper */
 .stepper { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
@@ -270,7 +270,7 @@ h1.title { font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing:
 h2.section { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .section + .hint, h2.section + .hint { margin-top: 2px; }
 .hint { font-size: 13px; color: var(--ink-3); line-height: 1.5; text-wrap: pretty; }
-.below-note { margin: 16px auto 0; padding: 4px 14px; border-radius: var(--r-control); width: fit-content; max-width: 68ch; text-align: center; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
+.below-note { margin: 16px auto 0; padding: 4px 14px; border-radius: var(--r-control); width: fit-content; max-width: 100%; text-align: center; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
 .below-note svg { display: inline-block; vertical-align: -3px; margin-right: 4px; }
 
 .step-view { animation: view-in 200ms var(--ease) both; }
@@ -380,7 +380,7 @@ h2.section { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .drop {
   position: relative;
   display: grid; place-items: center; text-align: center;
-  min-height: 232px; padding: 32px 24px;
+  min-height: clamp(150px, 100vh - 500px, 232px); padding: 24px; /* gives up height first, so the footer stays in view */
   border: 1px dashed var(--line-strong); border-radius: 10px;
   background: var(--subtle);
   cursor: pointer;
@@ -686,9 +686,12 @@ code.token {
 .outbox-item .mail { margin: 0 14px 14px; }
 
 /* ── Footer + dialog ─────────────────────────────────────────────────── */
-.footer { max-width: 1088px; margin: 0 auto; padding: 8px 24px 40px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-3); }
+.footer { max-width: 1088px; margin: 0 auto; padding: 8px 24px 20px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-3); }
 .footer > * { padding: 2px 8px; margin-left: -8px; border-radius: 6px; }
-.footer .spacer { flex: 1; }
+.footer .spacer { flex: 1; padding: 0; background: none; }
+.footer a { color: inherit; text-underline-offset: 3px; }
+.footer a:hover { color: var(--ink); }
+.footer .maker { color: var(--ink); font-weight: 550; }
 
 dialog.sheet {
   width: min(440px, calc(100vw - 32px)); padding: 24px;
@@ -714,6 +717,7 @@ dialog.sheet[open] { animation: sheet-in 200ms var(--ease) both; }
 @media (max-width: 640px) {
   .topbar-inner, .page, .footer { padding-left: 16px; padding-right: 16px; }
   .page { padding-top: 20px; }
+  .footer .spacer { flex: 1 0 100%; height: 0; margin: -4px 0; }
   .topbar .try-sample { display: none; }
   .gmail-pill { max-width: 170px; }
   .panel-head { padding: 22px 18px 0; }
