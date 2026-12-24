@@ -179,7 +179,7 @@ A quiet, exact work surface in the lineage of payment checkouts and deploy dashb
 
 Density is moderate and form-like: one centred 1088px column, a three-step stepper, one panel per step, and on the review step a sticky 320px checker rail beside the composer. Colour beyond the neutrals is semantic, not expressive. Green, amber and red say only "passed / sent", "fix or consider", and "blocking / failed". Depth comes from borders and tonal fills; the only shadow in the system belongs to the modal dialog.
 
-Motion is short and functional: views and log rows arrive with a 4px rise and fade over 200ms, controls change colour in 120ms, and the undo window is a draining ink bar. The one ambient motion is the Lightfall ground, which stays behind every panel. Under reduced motion all of it collapses to instant state changes and the drain bar disappears.
+Motion is short and functional: views and log rows arrive with a 4px rise and fade over 200ms, controls change colour in 120ms, and the undo window is a draining ink bar. Changing theme is the one large movement: the new theme opens as a circle from the toggle and covers the page in 700ms. The one ambient motion is the Lightfall ground, which stays behind every panel. Under reduced motion all of it collapses to instant state changes and the drain bar disappears.
 
 **Key Characteristics:**
 - One blue accent, reserved for primary actions, focus, selection, links, current step and the `{company}` token.

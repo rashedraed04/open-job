@@ -275,7 +275,7 @@
       const res = await fetch("/api/sandbox/sample-cv");
       if (!res.ok) throw new Error();
       const blob = await res.blob();
-      await acceptFile(new File([blob], "Layla_Haddad_sample_CV.pdf", { type: "application/pdf" }));
+      await acceptFile(new File([blob], "Cristiano_Ronaldo_sample_CV.pdf", { type: "application/pdf" }));
     } catch {
       showAlert($("#s1Error"), "The sample CV didn't load. Refresh the page and try again.");
     }
@@ -1445,11 +1445,44 @@
     }
   }
 
+  // The new theme opens as a circle from the toggle until it covers the page.
+  // Browsers without view transitions, and visitors who ask for less motion,
+  // get the plain switch.
+  let themeReveal = null;
+
+  function revealTheme(theme) {
+    const root = document.documentElement;
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      applyTheme(theme);
+      return;
+    }
+
+    const box = $("#themeToggle").getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+
+    // Colour transitions are off meanwhile, or the new theme would still be
+    // fading in inside the circle.
+    root.classList.add("theme-reveal");
+    const reveal = document.startViewTransition(() => applyTheme(theme));
+    themeReveal = reveal;
+    reveal.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: "cubic-bezier(0.45, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => { /* skipped (hidden tab or a second click); the theme still changed */ });
+    reveal.finished.finally(() => {
+      if (themeReveal === reveal) root.classList.remove("theme-reveal");
+    });
+  }
+
   function wireTheme() {
     applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     $("#themeToggle").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-      applyTheme(next);
+      revealTheme(next);
       try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
     });
   }
