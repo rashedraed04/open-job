@@ -17,82 +17,204 @@
   </script>
   <link rel="preload" href="/static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css?v=__ASSET_VERSION__">
-  <style>
-    .legal { max-width: 768px; margin: 32px auto; padding: 32px 40px 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); color: var(--ink-2); font-size: 15px; line-height: 1.65; }
-    .legal h1 { font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink); }
-    .legal h2 { font-size: 17px; font-weight: 620; color: var(--ink); margin-top: 32px; }
-    .legal p, .legal ul { margin-top: 10px; }
-    .legal ul { padding-left: 20px; }
-    .legal li + li { margin-top: 6px; }
-    .legal a { color: var(--accent-text); }
-    .legal strong { color: var(--ink); font-weight: 600; }
-    .legal .updated { margin-top: 6px; color: var(--ink-3); font-size: 13px; }
-    .legal .back { display: inline-block; margin-bottom: 24px; font-size: 14px; }
-    @media (max-width: 800px) { .legal { margin: 16px; padding: 22px 18px 28px; } }
-  </style>
 </head>
 <body>
 <div class="lightfall" id="lightfall" aria-hidden="true"></div>
 <main class="legal">
-  <a class="back" href="/">← Back to OpenJobJo</a>
-  <h1>Privacy policy</h1>
-  <p class="updated">Last updated December 13, 2026</p>
+  <div class="legal-top">
+    <a href="/">← Back to OpenJobJo</a>
+    <div class="seg" role="radiogroup" aria-label="Language · اللغة">
+      <label><input type="radio" name="lang" id="langEn" checked><span>English</span></label>
+      <label><input type="radio" name="lang" id="langAr"><span lang="ar">العربية</span></label>
+    </div>
+  </div>
 
-  <p>OpenJobJo turns your CV into an application email and sends it, from your own Gmail account, to the companies you pick. This page explains what the app handles, why, and how long it keeps it.</p>
+  <article data-lang="en" lang="en">
+    <h1>Privacy policy</h1>
+    <p class="updated">Last updated {{UPDATED_EN}}</p>
 
-  <h2>What you give us</h2>
-  <ul>
-    <li><strong>Your CV (PDF).</strong> We read it to fill in your details and draft the email, and attach it to the emails you send. The file is processed in memory and is never saved to disk or to our database.</li>
-    <li><strong>The email you write or approve</strong> and the list of companies you choose.</li>
-  </ul>
+    <p>OpenJobJo turns your CV into an application email and sends it, from your own Gmail account, to the companies you pick. This page says what data that takes, why, who else handles it, how long it is kept, and what you can ask us to do. It follows Jordan's Personal Data Protection Law No. 24 of 2023 and Regulation No. 68 of 2025.</p>
 
-  <h2>What we get from Google when you click Connect Gmail</h2>
-  <ul>
-    <li><strong>Your email address</strong> (the <code>openid</code> and <code>email</code> permissions), so we know which account is sending.</li>
-    <li><strong>Permission to send email for you</strong> (the <code>gmail.send</code> permission). We use it only to send the application emails you review and start yourself. This permission cannot read, search, or delete anything in your inbox, and we never ask for one that can.</li>
-  </ul>
-  <p>Google gives us a refresh token so sending keeps working after you close the tab. We store it encrypted in our database. Clicking <strong>Disconnect</strong> in the app deletes it immediately. You can also remove OpenJobJo's access at any time at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
-  <p>OpenJobJo's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not use Google user data for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your permission, to investigate abuse or security issues, or where the law requires it.</p>
+    <h2>Who is responsible</h2>
+    <p>OpenJobJo is run by {{OPERATOR_EN}}. For anything about your data, write to {{CONTACT_EN}}.</p>
+    <p><strong>OpenJobJo is a self-service tool for sending your own job-application emails. It is not a licensed recruitment or employment agency.</strong> It does not place people in jobs, act for employers, or charge anyone for finding work.</p>
 
-  <h2>What we store, and for how long</h2>
-  <ul>
-    <li><strong>Send log:</strong> for each email sent, the sender address, the company's address, the subject, the first 200 characters of the body, and whether it was delivered. We keep this so the app can stop you from emailing the same company twice within 30 days.</li>
-    <li><strong>Campaign records:</strong> how many emails a run sent or failed, and the IP address that started it, used for rate limiting and abuse prevention.</li>
-    <li><strong>Demo outbox:</strong> emails from the demo mode (which sends nothing) are kept so you can read them; only the newest 500 are kept.</li>
-    <li><strong>Temporary data:</strong> the details read from your CV are cached in server memory for up to 24 hours, and the progress of a run is kept in memory for 10 minutes after it ends. Neither is written to the database.</li>
-  </ul>
+    <h2>What we process, why, and for how long</h2>
+    <p>Processing starts when you tick the consent box and add your CV. For Gmail, it starts when you tick that box and connect your account.</p>
+    <div class="legal-table">
+      <table>
+        <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Kept for</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Your CV file (PDF)</strong></td><td>To read your details and attach it to the emails you send</td><td>In server memory only while it is read, or while your emails are being sent. Never saved to disk or to our database.</td></tr>
+          <tr><td><strong>Details read from your CV</strong>: name, email, phone, role, skills, projects, education, links</td><td>To fill in the form and write your email</td><td>{{CACHE_PERIOD_EN}}, in server memory only</td></tr>
+          <tr><td><strong>Your Gmail address and access token</strong> (encrypted)</td><td>To send the emails you approve from your own account</td><td>Until you click Disconnect, or {{TOKEN_PERIOD_EN}} after you connect</td></tr>
+          <tr><td><strong>Send log</strong>: your address, the company's address, the subject, the first 200 characters of the email, and whether it was delivered</td><td>To stop the same company getting two emails from you</td><td>{{LOG_PERIOD_EN}}</td></tr>
+          <tr><td><strong>Run records</strong>: how many emails a run sent or failed, and the IP address that started it</td><td>Rate limits and preventing abuse</td><td>{{CAMPAIGN_PERIOD_EN}}</td></tr>
+          <tr><td><strong>Demo outbox</strong>: the full emails from a demo run, which sends nothing</td><td>So you can read them</td><td>{{OUTBOX_PERIOD_EN}}</td></tr>
+          <tr><td><strong>Progress of a run</strong></td><td>To show you what is being sent</td><td>{{JOB_PERIOD_EN}} after it ends, in server memory only</td></tr>
+          <tr><td><strong>A company list you upload</strong></td><td>To let you choose who to email</td><td>Not added to our directory. Addresses you send to appear in the send log.</td></tr>
+          <tr><td><strong>Opt-out list</strong>: addresses that asked not to be emailed</td><td>To respect that request</td><td>Permanently, or until the address asks to be removed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Expired records are deleted automatically, when the app starts and every {{CLEANUP_PERIOD_EN}} while it runs. If our database provider keeps backups, copies there expire on its schedule. Our host also keeps short-term technical logs, such as the IP address and page of each request.</p>
+    <p>We don't profile you, score you, or make automated decisions about you. The AI reads your CV and drafts text; you decide what is sent. Please leave out sensitive details an application doesn't need, such as health, religion, or national ID numbers.</p>
 
-  <h2>Cookies and your browser</h2>
-  <p>We set one cookie that remembers which Gmail account this browser connected (for up to 30 days), plus a short-lived cookie during Google sign-in. Your theme choice and your unsent draft are saved only in your own browser's local storage. We use no analytics, advertising, or tracking cookies.</p>
+    <h2>What we get from Google when you click Connect Gmail</h2>
+    <ul>
+      <li><strong>Your email address</strong> (the <code>openid</code> and <code>email</code> permissions), so we know which account is sending.</li>
+      <li><strong>Permission to send email for you</strong> (the <code>gmail.send</code> permission). We use it only to send the application emails you review and start yourself. This permission cannot read, search, or delete anything in your inbox, and we never ask for one that can.</li>
+    </ul>
+    <p>Google gives us a refresh token so sending keeps working after you close the tab. We store it encrypted. Clicking <strong>Disconnect</strong> in the app asks Google to cancel the access and deletes our copy immediately. You can also remove OpenJobJo's access at any time at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
+    <p>OpenJobJo's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not use Google user data for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your permission, to investigate abuse or security issues, or where the law requires it.</p>
 
-  <h2>Services we rely on</h2>
-  <ul>
-    <li><strong>Google Gmail API</strong> to send the emails you start.</li>
-    <li><strong>Google Gemini API</strong>, which receives the text of your CV to extract your details and draft the email. Google's Gemini API terms apply to that processing.</li>
-    <li><strong>Render</strong> hosts the app, and <strong>Supabase</strong> hosts the database.</li>
-  </ul>
-  <p>We do not sell, rent, or share your information with anyone else.</p>
+    <h2 id="transfers">Who else handles your data, and transfer outside Jordan</h2>
+    <ul>
+      <li><strong>Google Gemini API</strong> receives the text of your CV and the details you edit, to extract information and draft the email. {{GEMINI_USE_EN}}</li>
+      <li><strong>Google Gmail API</strong> sends the emails you start, with your CV attached.</li>
+      <li><strong>Render</strong> hosts the app, so everything you send us passes through its servers.</li>
+      <li><strong>Supabase</strong> hosts the database, which holds the records listed above.</li>
+      <li><strong>The companies you choose</strong> receive your email and your CV. What they do with them is up to them and their own policies.</li>
+    </ul>
+    <p><strong>Google, Render and Supabase process and store data outside Jordan, in places such as the European Union and the United States.</strong> Their laws differ from Jordan's, and the protection there may be lower than Jordan's Personal Data Protection Law requires. We only make this transfer if you agree to it, which is why we ask before you add your CV and again before you connect Gmail. If you don't agree, please don't use the app.</p>
+    <p>We do not sell or rent your information, and we share it with nobody else.</p>
 
-  <h2>Your choices</h2>
-  <ul>
-    <li>Disconnect Gmail in the app, or revoke access in your Google account, at any time.</li>
-    <li>Email us to ask what we hold about you or to have your send log and stored data deleted. We will do it within 30 days.</li>
-  </ul>
+    <h2>How we protect it</h2>
+    <ul>
+      <li>Connections to this site are encrypted (HTTPS), and Gmail tokens are encrypted in the database.</li>
+      <li>A signed cookie ties your Gmail connection to your browser, so nobody else can send from your account by typing your address.</li>
+      <li>CV files stay in memory, records are deleted on the schedule above, and only the operator can reach the database.</li>
+    </ul>
+    <p>If a breach is likely to cause you serious harm, we will tell you within 24 hours of finding it and report it to the authority within 72 hours, as the law requires.</p>
 
-  <h2>Changes</h2>
-  <p>If this policy changes, we will update this page and the date at the top.</p>
+    <h2 id="rights">Your rights</h2>
+    <p>You can ask us, free of charge and without giving a reason, to:</p>
+    <ul>
+      <li><strong>Access:</strong> tell you what we hold about you and give you a copy.</li>
+      <li><strong>Correct</strong> or update it. You can also edit everything read from your CV in the app.</li>
+      <li><strong>Erase</strong> or hide it, including asking the services above to erase their copies.</li>
+      <li><strong>Object</strong> to processing, or limit it to a specific purpose.</li>
+      <li><strong>Withdraw your consent</strong> at any time. Click <strong>Disconnect</strong> for Gmail, untick the consent box, or write to us. What was done before you withdrew stays lawful, but emails already sent can't be recalled.</li>
+    </ul>
+    <p>Write to {{CONTACT_EN}} from the email address you used in the app, so we can find your records and check the request is really yours. We answer within 15 working days. If we need longer, we will tell you why.</p>
+    <p><strong>Complaints:</strong> write to the same address with "Complaint" in the subject. You get a reference number and an answer within 10 working days. If you don't, or you disagree with it, you can go to the unit responsible for personal data protection at the <a href="https://www.modee.gov.jo" rel="noopener">Ministry of Digital Economy and Entrepreneurship</a>, or to the courts.</p>
 
-  <h2>Contact</h2>
-  <p>Questions or deletion requests: <a href="mailto:alawamlehrashed04@gmail.com">alawamlehrashed04@gmail.com</a></p>
+    <h2 id="opt-out">Companies: how to stop these emails</h2>
+    <p>If your company doesn't want applications sent through OpenJobJo, write to {{CONTACT_EN}} with the address to block. Send it from that address or from the same domain, so we know the request is yours. We remove it from our directory and block it permanently: no user can email it through OpenJobJo again, even from their own list.</p>
+
+    <h2>Cookies and your browser</h2>
+    <p>We set one cookie that remembers which Gmail account this browser connected (for up to {{TOKEN_PERIOD_EN}}), plus a short-lived cookie during Google sign-in. Your theme choice and unsent draft are saved only in your own browser, and the draft stays until you discard it or clear this site's data. Your consent choice is remembered until you close the tab. We use no analytics, advertising, or tracking cookies.</p>
+
+    <h2>Age</h2>
+    <p>If you are under 18, a parent or guardian must agree before you use OpenJobJo.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, we will update this page and the date at the top. If we want to use your data for a new purpose, we will ask for your consent again.</p>
+  </article>
+
+  <article data-lang="ar" lang="ar" dir="rtl">
+    <h1>سياسة الخصوصية</h1>
+    <p class="updated">آخر تحديث: {{UPDATED_AR}}</p>
+
+    <p>يحوّل OpenJobJo سيرتك الذاتية إلى رسالة تقديم على عمل، ويرسلها من حسابك أنت على Gmail إلى الشركات التي تختارها. توضح هذه الصفحة البيانات اللازمة لذلك، وسبب استخدامها، ومن يتعامل معها غيرنا، ومدة الاحتفاظ بها، وما يحق لك أن تطلبه منا. وهي تستند إلى قانون حماية البيانات الشخصية الأردني رقم (24) لسنة 2023 والنظام رقم (68) لسنة 2025.</p>
+
+    <h2>الجهة المسؤولة</h2>
+    <p>المسؤول عن OpenJobJo هو {{OPERATOR_AR}}. لأي أمر يخص بياناتك، راسلنا على {{CONTACT_AR}}.</p>
+    <p><strong>OpenJobJo أداة تستخدمها بنفسك لإرسال رسائل التقديم الخاصة بك، وليس مكتب توظيف أو تشغيل مرخّصًا.</strong> فهو لا يوظّف أحدًا، ولا يمثّل أصحاب العمل، ولا يتقاضى مالًا مقابل إيجاد عمل.</p>
+
+    <h2>البيانات التي نعالجها وسبب ذلك ومدته</h2>
+    <p>تبدأ المعالجة عندما تضع علامة في مربع الموافقة وتضيف سيرتك الذاتية. أما Gmail، فتبدأ معالجته عندما تضع علامة في مربع الموافقة الخاص به وتربط حسابك.</p>
+    <div class="legal-table">
+      <table>
+        <thead><tr><th scope="col">البيانات</th><th scope="col">السبب</th><th scope="col">مدة الاحتفاظ</th></tr></thead>
+        <tbody>
+          <tr><td><strong>ملف سيرتك الذاتية (PDF)</strong></td><td>لقراءة بياناتك وإرفاقه بالرسائل التي ترسلها</td><td>في ذاكرة الخادم فقط أثناء قراءته أو أثناء إرسال رسائلك. لا يُحفظ على القرص ولا في قاعدة بياناتنا.</td></tr>
+          <tr><td><strong>التفاصيل المقروءة من سيرتك</strong>: الاسم والبريد الإلكتروني والهاتف والوظيفة والمهارات والمشاريع والتعليم والروابط</td><td>لتعبئة النموذج وكتابة رسالتك</td><td>{{CACHE_PERIOD_AR}}، في ذاكرة الخادم فقط</td></tr>
+          <tr><td><strong>عنوان Gmail الخاص بك ورمز الوصول</strong> (مشفّر)</td><td>لإرسال الرسائل التي توافق عليها من حسابك</td><td>حتى تضغط Disconnect، أو {{TOKEN_PERIOD_AR}} من وقت الربط</td></tr>
+          <tr><td><strong>سجل الإرسال</strong>: عنوانك وعنوان الشركة والموضوع وأول 200 حرف من الرسالة ونتيجة الإرسال</td><td>لمنع وصول رسالتين منك إلى الشركة نفسها</td><td>{{LOG_PERIOD_AR}}</td></tr>
+          <tr><td><strong>سجلات التشغيل</strong>: عدد الرسائل المرسلة والفاشلة وعنوان IP الذي بدأ الإرسال</td><td>لتحديد عدد الطلبات ومنع إساءة الاستخدام</td><td>{{CAMPAIGN_PERIOD_AR}}</td></tr>
+          <tr><td><strong>صندوق التجربة</strong>: الرسائل الكاملة من التشغيل التجريبي، الذي لا يرسل شيئًا</td><td>لتتمكن من قراءتها</td><td>{{OUTBOX_PERIOD_AR}}</td></tr>
+          <tr><td><strong>تقدّم الإرسال</strong></td><td>لنعرض لك ما يجري إرساله</td><td>{{JOB_PERIOD_AR}} بعد انتهائه، في ذاكرة الخادم فقط</td></tr>
+          <tr><td><strong>قائمة الشركات التي ترفعها</strong></td><td>لتختار من تراسله</td><td>لا نضيفها إلى دليلنا. العناوين التي ترسل إليها تظهر في سجل الإرسال.</td></tr>
+          <tr><td><strong>قائمة إيقاف المراسلة</strong>: عناوين طلبت عدم مراسلتها</td><td>لاحترام هذا الطلب</td><td>بشكل دائم، أو حتى يطلب صاحب العنوان إزالته منها</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>تُحذف السجلات المنتهية تلقائيًا عند بدء تشغيل التطبيق وكل {{CLEANUP_PERIOD_AR}} أثناء عمله. إذا كان مزوّد قاعدة البيانات يحتفظ بنسخ احتياطية، فإن النسخ الموجودة فيها تنتهي وفق جدوله. كما يحتفظ مزوّد الاستضافة بسجلات تقنية قصيرة الأمد، مثل عنوان IP والصفحة المطلوبة.</p>
+    <p>لا ننشئ ملفًا تعريفيًا عنك، ولا نقيّمك، ولا نتخذ قرارات آلية بشأنك. يقرأ الذكاء الاصطناعي سيرتك ويصوغ مسودة، وأنت من يقرر ما يُرسل. نرجو ألا تدرج بيانات حساسة لا يحتاجها طلب العمل، مثل الحالة الصحية أو الديانة أو الرقم الوطني.</p>
+
+    <h2>ما نحصل عليه من Google عند ربط Gmail</h2>
+    <ul>
+      <li><strong>عنوان بريدك الإلكتروني</strong> (صلاحيتا <code dir="ltr">openid</code> و<code dir="ltr">email</code>)، لنعرف الحساب الذي يرسل.</li>
+      <li><strong>الإذن بإرسال البريد نيابة عنك</strong> (صلاحية <code dir="ltr">gmail.send</code>). نستخدمها فقط لإرسال رسائل التقديم التي تراجعها وتبدأ إرسالها بنفسك. لا تسمح هذه الصلاحية بقراءة بريدك أو البحث فيه أو حذف أي شيء منه، ولا نطلب أبدًا صلاحية تسمح بذلك.</li>
+    </ul>
+    <p>تعطينا Google رمز تحديث ليستمر الإرسال بعد إغلاق الصفحة، ونحفظه مشفّرًا. عند الضغط على <strong dir="ltr">Disconnect</strong> في التطبيق نطلب من Google إلغاء الوصول ونحذف نسختنا فورًا. يمكنك أيضًا إلغاء وصول OpenJobJo في أي وقت من <a href="https://myaccount.google.com/permissions" rel="noopener" dir="ltr">myaccount.google.com/permissions</a>.</p>
+    <p>يلتزم OpenJobJo في استخدام المعلومات الواردة من واجهات Google ونقلها إلى أي تطبيق آخر <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">بسياسة بيانات المستخدم لخدمات Google API</a>، بما فيها متطلبات الاستخدام المحدود (Limited Use). لا نستخدم بيانات مستخدمي Google للإعلانات، ولا نبيعها، ولا ندرّب بها نماذج ذكاء اصطناعي، ولا نسمح لأشخاص بقراءتها إلا بإذنك، أو للتحقيق في إساءة استخدام أو مشكلة أمنية، أو عندما يوجب القانون ذلك.</p>
+
+    <h2 id="transfers-ar">من يتعامل مع بياناتك غيرنا، ونقلها خارج الأردن</h2>
+    <ul>
+      <li><strong>Google Gemini API</strong>: يستلم نص سيرتك الذاتية والتفاصيل التي تعدّلها، لاستخراج المعلومات وصياغة الرسالة. {{GEMINI_USE_AR}}</li>
+      <li><strong>Google Gmail API</strong>: يرسل الرسائل التي تبدأ إرسالها، مع سيرتك مرفقة.</li>
+      <li><strong>Render</strong>: يستضيف التطبيق، ولذلك يمر كل ما ترسله إلينا عبر خوادمه.</li>
+      <li><strong>Supabase</strong>: يستضيف قاعدة البيانات التي تحوي السجلات المذكورة أعلاه.</li>
+      <li><strong>الشركات التي تختارها</strong>: تستلم رسالتك وسيرتك الذاتية، ويعود ما تفعله بهما إليها وإلى سياساتها.</li>
+    </ul>
+    <p><strong>تعالج Google وRender وSupabase البيانات وتخزنها خارج الأردن، في أماكن مثل الاتحاد الأوروبي والولايات المتحدة.</strong> تختلف قوانين تلك الدول عن القانون الأردني، وقد يكون مستوى الحماية فيها أقل مما يتطلبه قانون حماية البيانات الشخصية الأردني. لا ننقل بياناتك إلا إذا وافقت على ذلك، ولهذا نطلب موافقتك قبل إضافة سيرتك الذاتية ومرة أخرى قبل ربط Gmail. إذا لم توافق، فنرجو ألا تستخدم التطبيق.</p>
+    <p>لا نبيع معلوماتك ولا نؤجرها، ولا نشاركها مع أي جهة أخرى.</p>
+
+    <h2>كيف نحمي بياناتك</h2>
+    <ul>
+      <li>الاتصال بهذا الموقع مشفّر (HTTPS)، ورموز Gmail مشفّرة في قاعدة البيانات.</li>
+      <li>يربط ملف تعريف ارتباط موقّع حساب Gmail بمتصفحك، فلا يستطيع أحد الإرسال من حسابك بمجرد كتابة عنوانك.</li>
+      <li>تبقى ملفات السير الذاتية في الذاكرة، وتُحذف السجلات وفق المدد أعلاه، ولا يصل إلى قاعدة البيانات إلا المشغّل.</li>
+    </ul>
+    <p>إذا وقع اختراق من شأنه أن يلحق بك ضررًا جسيمًا، فسنبلغك خلال 24 ساعة من اكتشافه، ونبلغ الجهة المختصة خلال 72 ساعة، كما يوجب القانون.</p>
+
+    <h2 id="rights-ar">حقوقك</h2>
+    <p>يمكنك أن تطلب منا، مجانًا ودون ذكر السبب:</p>
+    <ul>
+      <li><strong>الوصول:</strong> معرفة ما نحتفظ به عنك والحصول على نسخة منه.</li>
+      <li><strong>التصحيح</strong> أو التحديث. ويمكنك أيضًا تعديل كل ما قُرئ من سيرتك داخل التطبيق.</li>
+      <li><strong>المحو</strong> أو الإخفاء، بما في ذلك أن نطلب من الخدمات المذكورة أعلاه محو نسخها.</li>
+      <li><strong>الاعتراض</strong> على المعالجة أو حصرها في غرض محدد.</li>
+      <li><strong>سحب موافقتك</strong> في أي وقت: اضغط <strong dir="ltr">Disconnect</strong> لفصل Gmail، أو أزل العلامة من مربع الموافقة، أو راسلنا. لا يؤثر السحب على قانونية ما تم قبله، ولا يمكن استرجاع الرسائل المرسلة.</li>
+    </ul>
+    <p>راسلنا على {{CONTACT_AR}} من البريد الإلكتروني الذي استخدمته في التطبيق، لنجد سجلاتك ونتحقق من أن الطلب منك. نرد خلال 15 يوم عمل، وإذا احتجنا إلى وقت أطول فسنخبرك بالسبب.</p>
+    <p><strong>الشكاوى:</strong> راسلنا على العنوان نفسه واكتب "شكوى" في الموضوع. ستحصل على رقم مرجعي ورد خلال 10 أيام عمل. إذا لم يصلك رد أو لم تقتنع به، فيمكنك اللجوء إلى الوحدة المختصة بحماية البيانات الشخصية في <a href="https://www.modee.gov.jo" rel="noopener">وزارة الاقتصاد الرقمي والريادة</a> أو إلى القضاء.</p>
+
+    <h2 id="opt-out-ar">للشركات: كيف توقفون هذه الرسائل</h2>
+    <p>إذا كانت شركتكم لا ترغب في استلام طلبات عبر OpenJobJo، فراسلونا على {{CONTACT_AR}} واذكروا العنوان المطلوب حظره. أرسلوا الطلب من العنوان نفسه أو من النطاق نفسه لنتأكد من أنه منكم. سنزيله من دليلنا ونحظره بشكل دائم، فلا يستطيع أي مستخدم مراسلته عبر OpenJobJo بعد ذلك، حتى من قائمته الخاصة.</p>
+
+    <h2>ملفات تعريف الارتباط ومتصفحك</h2>
+    <p>نستخدم ملف تعريف ارتباط واحدًا يتذكر حساب Gmail المرتبط بهذا المتصفح (لمدة أقصاها {{TOKEN_PERIOD_AR}})، وآخر قصير الأمد أثناء تسجيل الدخول إلى Google. يُحفظ اختيارك للمظهر ومسودتك غير المرسلة في متصفحك فقط، وتبقى المسودة حتى تتجاهلها أو تمسح بيانات الموقع. ونتذكر موافقتك حتى تغلق علامة التبويب. لا نستخدم ملفات للتحليلات أو الإعلانات أو التتبع.</p>
+
+    <h2>العمر</h2>
+    <p>إذا كان عمرك أقل من 18 سنة، فيجب أن يوافق أحد والديك أو وليّ أمرك قبل استخدام OpenJobJo.</p>
+
+    <h2>التغييرات</h2>
+    <p>إذا تغيّرت هذه السياسة فسنحدّث هذه الصفحة والتاريخ في أعلاها. وإذا أردنا استخدام بياناتك لغرض جديد فسنطلب موافقتك من جديد.</p>
+  </article>
 </main>
 
 <footer class="footer">
   <span>OpenJobJo</span>
   <a href="/">Home</a>
+  <a href="/terms">Terms</a>
+  <a href="/privacy#opt-out">Companies: how to opt out</a>
   <span class="spacer" aria-hidden="true"></span>
   <span>Built by <a class="maker" href="https://rashed-raed.me" target="_blank" rel="noopener">Rashed Raed</a></span>
   <a href="https://github.com/rashedraed04/open-job" target="_blank" rel="noopener">Source code</a>
 </footer>
+<script>
+  /* ?lang=ar, or a link to an Arabic section, opens the page in Arabic. */
+  (function () {
+    var target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (/[?&]lang=ar\b/.test(location.search) || (target && target.closest('[data-lang="ar"]'))) {
+      document.getElementById("langAr").checked = true;
+    }
+    if (target) target.scrollIntoView();
+  })();
+</script>
 <script src="/static/lightfall.js?v=__ASSET_VERSION__" defer></script>
 </body>
 </html>

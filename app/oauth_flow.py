@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import secrets
 import time
 from typing import Any, Optional
@@ -18,6 +19,7 @@ from app.adapters.oauth import OAuthNotConfigured, OAuthTokenStore
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 OAUTH_STATE_COOKIE = "oauth_state"
 OAUTH_STATE_TTL_SECONDS = 600
@@ -25,6 +27,8 @@ OAUTH_STATE_TTL_SECONDS = 600
 # Proves which Gmail account *this browser* connected. Sending through a stored
 # OAuth token requires this cookie: knowing someone's address is not enough.
 GMAIL_SESSION_COOKIE = "ojj_gmail"
+
+logger = logging.getLogger(__name__)
 
 
 class OAuthFlowError(Exception):
@@ -259,6 +263,25 @@ async def exchange_code_and_store_token(request: Request, *, code: str) -> str:
 
     store.save(email, refresh_token, scopes=granted_scopes or config.GMAIL_SEND_SCOPE)
     return email
+
+
+def revoke_google_access(email: str) -> bool:
+    """Ask Google to cancel the access *email* granted. Best effort.
+
+    Returns whether Google confirmed it. Never raises: a network failure or an
+    unreadable token must not stop the caller from deleting our copy.
+    """
+    try:
+        token = OAuthTokenStore(fernet_key=config.TOKEN_ENCRYPTION_KEY).load(email)
+        if not token:
+            return False
+        response = httpx.post(GOOGLE_REVOKE_URL, data={"token": token}, timeout=5.0)
+        if response.status_code == 200:
+            return True
+        logger.warning("Google refused a token revocation (HTTP %s)", response.status_code)
+    except Exception as exc:
+        logger.warning("Google token revocation failed (%s)", type(exc).__name__)
+    return False
 
 
 def render_oauth_callback_html(
