@@ -244,9 +244,9 @@ async def health_db():
 
 
 def _asset_version() -> str:
-    """Short content hash of app.js + app.css, so a deploy busts browser caches."""
+    """Short content hash of our JS + CSS, so a deploy busts browser caches."""
     digest = hashlib.sha256()
-    for name in ("app.js", "app.css"):
+    for name in ("app.js", "app.css", "lightfall.js"):
         path = STATIC_DIR / name
         if path.exists():
             digest.update(path.read_bytes())
