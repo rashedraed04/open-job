@@ -168,6 +168,14 @@ input, textarea { caret-color: var(--accent); }
 .icon-20 { width: 20px; height: 20px; }
 .icon-24 { width: 24px; height: 24px; }
 
+/* ── Animated ground (lightfall.js) ──────────────────────────────────── */
+.lightfall { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.lightfall canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* Text that sits straight on the ground gets a solid patch, so no streak ever
+   runs through a word. */
+.step-btn, .below-note, .footer > * { background: var(--bg); }
+@media print { .lightfall { display: none; } }
+
 /* ── Top bar ─────────────────────────────────────────────────────────── */
 .topbar {
   position: sticky; top: 0; z-index: 30;
@@ -216,7 +224,7 @@ input, textarea { caret-color: var(--accent); }
 .stepper li.is-past:not(:last-child)::after { background: var(--ink); }
 .step-btn {
   display: inline-flex; align-items: center; gap: 10px;
-  padding: 4px 6px 4px 4px; border: 0; background: none; border-radius: 999px;
+  padding: 4px 12px 4px 4px; border: 0; border-radius: 999px;
   font-size: 14px; font-weight: 500; color: var(--ink-3); white-space: nowrap;
 }
 .step-btn:disabled { cursor: default; }
@@ -256,7 +264,7 @@ h1.title { font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing:
 h2.section { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .section + .hint, h2.section + .hint { margin-top: 2px; }
 .hint { font-size: 13px; color: var(--ink-3); line-height: 1.5; text-wrap: pretty; }
-.below-note { margin: 16px auto 0; max-width: 64ch; text-align: center; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
+.below-note { margin: 16px auto 0; padding: 4px 14px; border-radius: var(--r-control); width: fit-content; max-width: 68ch; text-align: center; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
 .below-note svg { display: inline-block; vertical-align: -3px; margin-right: 4px; }
 
 .step-view { animation: view-in 200ms var(--ease) both; }
@@ -673,6 +681,7 @@ code.token {
 
 /* ── Footer + dialog ─────────────────────────────────────────────────── */
 .footer { max-width: 1088px; margin: 0 auto; padding: 8px 24px 40px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-3); }
+.footer > * { padding: 2px 8px; margin-left: -8px; border-radius: 6px; }
 .footer .spacer { flex: 1; }
 
 dialog.sheet {

@@ -20,7 +20,7 @@
   <link rel="preload" href="/static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css?v=__ASSET_VERSION__">
   <style>
-    .legal { max-width: 720px; margin: 0 auto; padding: 48px 24px 32px; color: var(--ink-2); font-size: 15px; line-height: 1.65; }
+    .legal { max-width: 768px; margin: 32px auto; padding: 32px 40px 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); color: var(--ink-2); font-size: 15px; line-height: 1.65; }
     .legal h1 { font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink); }
     .legal h2 { font-size: 17px; font-weight: 620; color: var(--ink); margin-top: 32px; }
     .legal p, .legal ul { margin-top: 10px; }
@@ -30,9 +30,11 @@
     .legal strong { color: var(--ink); font-weight: 600; }
     .legal .updated { margin-top: 6px; color: var(--ink-3); font-size: 13px; }
     .legal .back { display: inline-block; margin-bottom: 24px; font-size: 14px; }
+    @media (max-width: 800px) { .legal { margin: 16px; padding: 22px 18px 28px; } }
   </style>
 </head>
 <body>
+<div class="lightfall" id="lightfall" aria-hidden="true"></div>
 <main class="legal">
   <a class="back" href="/">← Back to OpenJobJo</a>
   <h1>Privacy policy</h1>
@@ -90,5 +92,6 @@
   <span>OpenJobJo</span>
   <a href="/">Home</a>
 </footer>
+<script src="/static/lightfall.js?v=__ASSET_VERSION__" defer></script>
 </body>
 </html>

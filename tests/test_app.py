@@ -585,6 +585,17 @@ def test_index_wires_the_three_step_flow(test_client):
         assert "I hope this email finds you well" not in page
 
 
+def test_background_is_wired_on_every_page(test_client):
+    for path in ("/", "/privacy"):
+        page = test_client.get(path).text
+        assert 'id="lightfall"' in page, path
+        assert "/static/lightfall.js?v=" in page, path
+    script = test_client.get("/static/lightfall.js")
+    assert script.status_code == 200
+    # Visitors who ask for less motion get a still frame, not an animation.
+    assert "(prefers-reduced-motion: reduce)" in script.text
+
+
 def test_cv_parse_uses_deterministic_mock_without_api_key(test_client, monkeypatch):
     import app.ai.gemini as gemini
     from app.ai.pipeline import PARSE_CACHE

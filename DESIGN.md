@@ -175,11 +175,11 @@ components:
 
 **Creative North Star: "The Checkout Desk"**
 
-A quiet, exact work surface in the lineage of payment checkouts and deploy dashboards: near-white ground, white panels drawn with one hairline, near-black ink, and a single blue that only ever means "act here" or "this is where you are". Nothing on the page is decorative. The email being written is the centrepiece, and every other element (stepper, checker, recipient list, send log) exists to make that one email trustworthy before it leaves.
+A quiet, exact work surface in the lineage of payment checkouts and deploy dashboards: near-white ground, white panels drawn with one hairline, near-black ink, and a single blue that only ever means "act here" or "this is where you are". Nothing on the page is decorative except the ground itself, which carries one slow, neutral light-streak animation (Lightfall). The email being written is the centrepiece, and every other element (stepper, checker, recipient list, send log) exists to make that one email trustworthy before it leaves.
 
 Density is moderate and form-like: one centred 1088px column, a three-step stepper, one panel per step, and on the review step a sticky 320px checker rail beside the composer. Colour beyond the neutrals is semantic, not expressive. Green, amber and red say only "passed / sent", "fix or consider", and "blocking / failed". Depth comes from borders and tonal fills; the only shadow in the system belongs to the modal dialog.
 
-Motion is short and functional: views and log rows arrive with a 4px rise and fade over 200ms, controls change colour in 120ms, and the undo window is a draining ink bar. Under reduced motion all of it collapses to instant state changes and the drain bar disappears.
+Motion is short and functional: views and log rows arrive with a 4px rise and fade over 200ms, controls change colour in 120ms, and the undo window is a draining ink bar. The one ambient motion is the Lightfall ground, which stays behind every panel. Under reduced motion all of it collapses to instant state changes and the drain bar disappears.
 
 **Key Characteristics:**
 - One blue accent, reserved for primary actions, focus, selection, links, current step and the `{company}` token.
@@ -327,11 +327,13 @@ White 12px sheet, max 440px, 24px padding, the system's only shadow, entering wi
 - **Do** set every count, score and time in tabular numerals.
 - **Do** animate with 120ms colour changes and 180–200ms rise-and-fade arrivals on cubic-bezier(0.16, 1, 0.3, 1), and remove all motion (including the drain bar) under reduced motion.
 - **Do** draw icons as 16px inline SVG outlines at 1.6 stroke.
+- **Do** keep the Lightfall ground neutral (white or grey streaks, slate glow) and give any text that sits directly on it a solid Ground patch. Tune it only in `LOOK` in `app/static/lightfall.js`.
 
 ### Don't:
 - **Don't** use blue for progress fills, headings or decoration; progress and the undo drain are Ink.
 - **Don't** put green, amber or red on anything that is not reporting a check or delivery state.
 - **Don't** add drop shadows to panels, cards, menus or buttons.
 - **Don't** set type above 24px or introduce a second typeface.
+- **Don't** add a second animated or decorative layer, or let the ground show through a panel.
 - **Don't** use gradients, emoji icons, or marketing-style hero blocks.
 - **Don't** add section labels above headings; the only uppercase small text is the checker's inline severity tag.
