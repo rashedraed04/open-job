@@ -1429,8 +1429,7 @@
 
   // ── Theme ─────────────────────────────────────────────────────────────────
   // The <head> script already applied the theme before paint; this keeps the
-  // toggle's label in sync, saves explicit choices, and follows the system
-  // setting until the user picks one.
+  // toggle's label in sync and saves the user's choice for their next visit.
 
   const THEME_KEY = "ojj-theme";
 
@@ -1446,26 +1445,13 @@
     }
   }
 
-  function savedTheme() {
-    try {
-      const t = localStorage.getItem(THEME_KEY);
-      return t === "light" || t === "dark" ? t : null;
-    } catch { return null; }
-  }
-
   function wireTheme() {
-    const media = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
     applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     $("#themeToggle").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       applyTheme(next);
       try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
     });
-    if (media && media.addEventListener) {
-      media.addEventListener("change", (e) => {
-        if (!savedTheme()) applyTheme(e.matches ? "dark" : "light");
-      });
-    }
   }
 
   // ── Wiring ────────────────────────────────────────────────────────────────
