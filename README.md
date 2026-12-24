@@ -3,6 +3,10 @@
 Upload your CV, get one short application email written from it, and send that
 email (with your CV attached) to Jordanian tech companies from your own Gmail.
 
+**[Try it live](https://open-job.onrender.com)**: the sample CV and the demo run
+need no sign-up and send nothing. Built by
+[Rashed AL-Awamleh](https://rashed-raed.me).
+
 Built for students and fresh graduates sending their first cold applications.
 The engineering problem it solves is the one that makes most AI cover letters
 useless: **generic, invented, obviously machine-written text.** OpenJobJo
@@ -117,6 +121,9 @@ flowchart TD
 | **Private demo outbox** | The sandbox outbox is readable only with the unguessable job id of your own run. |
 | **No innerHTML for untrusted text** | CV text and company names reach the DOM through `textContent` only. |
 | **Professional attachment** | The CV is attached as `First_Last_CV.pdf` and the From line carries your name. |
+| **Overloaded AI** | Gemini 500, 502, 503 and 504 responses are retried with backoff, up to 5 attempts. A 429 is not retried: a used-up quota won't recover in seconds. |
+| **No stuck campaigns** | Every run has a deadline (2 minutes plus 1 per company). A run that fails to start or hangs is marked failed and frees the visitor's slot, and a late worker can't send. |
+| **Theme and motion** | Opens in dark, remembers your choice, and sets the theme before first paint so nothing flashes. The animated background becomes a still frame under reduced motion or without GPU acceleration. |
 | **Demo reliability** | Without a Gemini key, a deterministic mock client parses and writes. Demos and CI never touch the network. |
 
 ---
@@ -146,6 +153,12 @@ exactly what each company would get.
 > Windows PowerShell: `$env:DEMO_MODE="true"; $env:AI_MOCK_MODE="true"` before
 > the `uvicorn` command.
 
+### Sending from Render
+
+Render's free instances block outbound SMTP, so the Gmail App Password option
+can't connect there. Use **Connect Gmail** (Google sign-in), which sends over
+HTTPS. App Passwords work locally and on hosts that allow port 587.
+
 ### Render keep-awake
 
 Render's free web services go to sleep after 15 minutes without traffic, and the
@@ -174,6 +187,8 @@ matter most:
 | --- | --- |
 | `DATABASE_URL` | `sqlite+aiosqlite:///...` locally, `postgresql+asyncpg://...` in Docker |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Live Gemini parsing and writing; empty key = deterministic mock |
+| `GEMINI_THINKING_LEVEL` | Default `medium`; leave it empty for Gemini 2.5 and older |
+| `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` | Time limit per attempt and total attempts when Gemini is overloaded (default `15` / `5`) |
 | `GMAIL_OAUTH_ENABLED`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in for sending through the Gmail API |
 | `TOKEN_ENCRYPTION_KEY` | Fernet key encrypting stored refresh tokens (required for OAuth) |
 | `SESSION_SECRET` | Signs the Gmail session cookie (falls back to the token key) |
@@ -189,9 +204,18 @@ Generate a token key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-**Gmail API note.** The `gmail.send` scope is a sensitive scope. Until the
-Google Cloud OAuth app is verified, it stays in testing mode: up to 100 named
-test users, and refresh tokens expire after 7 days.
+**Gmail API note.** Google treats `gmail.send` as a sensitive scope, so what
+users see depends on the OAuth app's status in Google Cloud:
+
+- **Testing:** only the test users you list (up to 100) can connect, and refresh
+  tokens expire after 7 days.
+- **In production, not verified:** anyone can connect, up to 100 users in total,
+  after clicking through Google's "unverified app" warning.
+- **Verified:** no warning and no user cap.
+
+Publishing needs a privacy policy URL. The app serves one at `/privacy`; replace
+the contact address and hosting details in `app/static/privacy.html` if you run
+your own copy.
 
 ---
 
@@ -201,6 +225,8 @@ test users, and refresh tokens expire after 7 days.
 app/
   main.py             Routes, SSE stream, campaign start, asset cache-busting
   mailer.py           Worker: undo window, copy to self, guardrails, pacing
+  jobs.py             Campaign state, deadlines, live-progress subscribers
+  company_upload.py   CSV/XLSX company lists
   security.py         PDF validation, sanitization, rate limits
   oauth_flow.py       Google consent flow + signed Gmail session cookie
   templates_engine.py {company} rendering, attachment naming
@@ -210,7 +236,8 @@ app/
     gemini.py         Gemini client + deterministic mock
     schemas.py        ParsedCV / DraftedEmail
   adapters/           Sandbox / SMTP / Gmail API transports
-  static/             index.html, app.css, app.js, self-hosted Inter
+  static/             index.html, privacy.html, app.css, app.js,
+                      lightfall.js (animated background), self-hosted Inter
 alembic/              Schema migrations
 tests/                146 tests: checker, pipeline, worker, API, OAuth
 ```
@@ -232,7 +259,11 @@ CI runs both on every push and pull request (`.github/workflows/ci.yml`).
 ## Data and privacy
 
 - The CV file is never stored. It's parsed in memory and attached only to the
-  emails you send.
+  emails you send. The details read from it stay in server memory for up to 24
+  hours.
+- Each live send is logged: sender, recipient, subject, the first 200 characters
+  of the body, and the result. This is what enforces the cooldown.
+- The full policy is at [`/privacy`](https://open-job.onrender.com/privacy).
 - `companies.sample.csv` contains fictional companies on reserved `.example`
   domains. Real recipient lists, CVs, keys and `.env` files are git-ignored.
 - OAuth refresh tokens are encrypted at rest with Fernet.
@@ -240,3 +271,7 @@ CI runs both on every push and pull request (`.github/workflows/ci.yml`).
 ## License
 
 Released for portfolio and educational use.
+
+The animated background is ported from
+[React Bits Lightfall](https://reactbits.dev/c/backgrounds/lightfall)
+(© 2026 David Haz, MIT + Commons Clause).
