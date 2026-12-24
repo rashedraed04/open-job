@@ -1,18 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy policy · OpenJobJo</title>
   <meta name="description" content="What OpenJobJo does with your CV, your Gmail connection and the emails you send.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#161a21">
   <script>
     (function () {
       var t;
       try { t = localStorage.getItem("ojj-theme"); } catch (e) {}
-      if (t !== "light" && t !== "dark") {
-        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      }
+      if (t !== "light") t = "dark";
       document.documentElement.dataset.theme = t;
       document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#161a21" : "#ffffff";
     })();

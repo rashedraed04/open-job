@@ -585,6 +585,17 @@ def test_index_wires_the_three_step_flow(test_client):
         assert "I hope this email finds you well" not in page
 
 
+def test_dark_is_the_default_theme_and_a_saved_choice_wins(test_client):
+    for path in ("/", "/privacy"):
+        page = test_client.get(path).text
+        assert '<html lang="en" data-theme="dark">' in page, path
+        assert 'localStorage.getItem("ojj-theme")' in page, path
+        assert 'if (t !== "light") t = "dark";' in page, path
+        # The system setting must not decide the theme.
+        assert "prefers-color-scheme" not in page, path
+    assert "prefers-color-scheme" not in test_client.get("/static/app.js").text
+
+
 def test_background_is_wired_on_every_page(test_client):
     for path in ("/", "/privacy"):
         page = test_client.get(path).text
