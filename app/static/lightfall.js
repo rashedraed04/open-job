@@ -7,7 +7,10 @@
    Draws into <div class="lightfall" id="lightfall"> behind the page. It draws
    one still frame under reduced motion, or when the browser has no GPU
    acceleration (animating on the CPU drops the whole page below 10 fps).
-   Without WebGL2 the plain ground shows. To retune it, edit LOOK. */
+   Without WebGL2 the plain ground shows. To retune it, edit LOOK.
+
+   Every shader asks for highp int and sampler2D (the original does not): the
+   defaults are 16-bit on phone GPUs, which breaks the 32-bit streak hash. */
 (() => {
   'use strict';
 
@@ -51,6 +54,8 @@ void main() {
 
   const STREAKS = `#version 300 es
 precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform vec2 uView;
 uniform float uZoom;
 uniform float uPhase;
@@ -196,6 +201,8 @@ void main() {
 
   const DOWNSAMPLE = `#version 300 es
 precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform sampler2D uSource;
 uniform vec2 uTarget;
 uniform vec2 uTexel;
@@ -213,6 +220,8 @@ void main() {
 
   const BLUR = `#version 300 es
 precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform sampler2D uSource;
 uniform vec2 uTarget;
 uniform vec2 uStep;
@@ -229,6 +238,8 @@ void main() {
 
   const COMPOSITE = `#version 300 es
 precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform sampler2D uScene;
 uniform sampler2D uBloom0;
 uniform sampler2D uBloom1;
