@@ -39,7 +39,7 @@ flowchart TD
 
     subgraph API["FastAPI · app/main.py"]
         R1["GET / · /privacy · /terms · /health · /health/db · /api/config · /api/companies"]
-        R2["POST /api/cv/parse · /api/ai/email · /api/email/lint"]
+        R2["POST /api/cv/parse · /api/job/read · /api/ai/email · /api/email/lint"]
         R3["POST /api/campaigns/start · /cancel · GET /stream · GET /{id}"]
         R4["/api/oauth/google/login · callback · status · disconnect"]
         R5["POST /api/companies/upload"]
@@ -84,10 +84,12 @@ app/
   ai/
     extraction.py     PyMuPDF text + SHA-256; ScannedPDFError
     cache.py          Thread-safe TTL cache for parsed CVs
-    schemas.py        ParsedCV, DraftedEmail, Tone, Goal
+    schemas.py        ParsedCV, ParsedJob, DraftedEmail, Tone, Goal
     gemini.py         GeminiClient + MockGeminiClient
     pipeline.py       parse_cv_bytes, write_email, compose_email, fallback
-    slop.py           The anti-slop checker (lint_email)
+    job.py            read_job, match_job, write_job_email for one pasted post
+    terms.py          TermIndex: whole-term skill lookup with aliases
+    slop.py           The anti-slop checker (lint_email, JobRules)
   adapters/           base, factory, mime (From display name), sandbox, smtp, oauth
   static/             index.html, privacy.html, terms.html, app.css, app.js, fonts/inter-latin-var.woff2
 alembic/versions/     initial schema; sandbox_outbox + oauth_tokens; company_id nullable
@@ -135,7 +137,8 @@ Enums: `CampaignStatus` (pending, running, completed, cancelled, failed),
 | `GET /api/companies` | Active, non-suppressed companies: `id, name, email, city`. |
 | `POST /api/companies/upload` | CSV/XLSX → session companies with negative ids; stats for invalid, duplicate, opted-out rows. Rate-limited. |
 | `POST /api/cv/parse` | Form: `cv_file, consent`. 400 without consent. Validates the PDF, returns `{cv_hash, cached, parsed, goal}`. 422 for scanned PDFs. AI rate limit. |
-| `POST /api/ai/email` | `{parsed, tone, goal, note, consent}` (400 without consent) → `{subject, body, tone, goal, source: "ai"|"fallback", attempts, facts[], lint}`. AI rate limit. |
+| `POST /api/job/read` | `{parsed, job_text, consent}` (400 without consent, 422 with a reason if the text can't be used) → `{job, match: {score, counts, items[]}}`. Counts toward the AI rate limit. Nothing is stored: the browser keeps `job`. |
+| `POST /api/ai/email` | `{parsed, tone, goal, note, job?, consent}` (400 without consent) → `{subject, body, tone, goal, source: "ai"|"fallback", attempts, facts[], lint}`. AI rate limit. |
 | `POST /api/email/lint` | `{subject, body, parsed?}` → `{score, words, word_limit, issues[], checks[]}`. No AI call. 413 above 500/8000 chars; own rate limit. |
 | `POST /api/campaigns/start` | Form: `subject, body, sender_name, sender_email, app_password, mode, company_ids, custom_companies, send_copy, cv_file`. Refuses `block` lint findings (400). Live + OAuth requires the Gmail session cookie (401 otherwise). App Passwords get a 400 unless `SMTP_APP_PASSWORD_ENABLED`. Returns `{job_id, total, status: "queued", undo_seconds, starts_at, attachment, sender}`. |
 | `GET /api/campaigns/{id}/stream` | SSE: `init` (job dict), `copy`, `progress` (`company, email, status, error, sent, failed, skipped, next_in`), `finished`; keepalive every 15 s. |

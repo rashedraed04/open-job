@@ -79,6 +79,20 @@ def test_privacy_policy_makes_the_required_disclosures(client):
         assert phrase in page, phrase
 
 
+def test_the_job_match_is_disclosed_in_both_languages(client):
+    page = client.get("/privacy").text
+    # The old promise stopped being true when the match score arrived.
+    assert "score you" not in page and "ولا نقيّمك" not in page
+    for phrase in (
+        "shows a match score", "نسبة التطابق", "A job post you paste", "إعلان الوظيفة الذي تلصقه",
+        "work experience", "الخبرة العملية", "any job post you paste", "وأي إعلان وظيفة تلصقه",
+    ):
+        assert phrase in page, phrase
+    index = client.get("/").text
+    assert "compares it with a job post if I paste one" in index and "إعلان الوظيفة إن ألصقته" in index
+    assert "copy and send yourself" in client.get("/terms").text
+
+
 def test_policy_periods_follow_the_configuration(client, monkeypatch):
     monkeypatch.setattr(config, "SEND_COOLDOWN_DAYS", 45)
     monkeypatch.setattr(config, "AI_PARSE_CACHE_TTL_SECONDS", 7200)

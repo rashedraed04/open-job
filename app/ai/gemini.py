@@ -6,7 +6,7 @@ from typing import Optional, Tuple, Type
 
 from pydantic import BaseModel
 
-from app.ai.schemas import DraftedEmail, ParsedCV
+from app.ai.schemas import DraftedEmail, JobRequirement, ParsedCV, ParsedJob
 from app.ai.slop import _TECH_RE
 from app.config import (
     AI_MOCK_MODE,
@@ -43,6 +43,17 @@ def _lower_first(text: str) -> str:
     return text
 
 
+# Interchangeable tools, so the offline client can suggest a closest skill.
+_SIMILAR_TOOLS = (
+    ("Docker", "Kubernetes", "Terraform"),
+    ("React", "Angular", "Vue", "Next.js"),
+    ("PostgreSQL", "MySQL", "SQLite", "MongoDB"),
+    ("FastAPI", "Django", "Flask", "Express", "Laravel", "Spring Boot"),
+    ("Python", "Java", "C#", "Go", "PHP", "Ruby"),
+    ("AWS", "Azure", "GCP"),
+)
+
+
 class MockGeminiClient:
     """Deterministic stand-in used when no API key is configured.
 
@@ -62,7 +73,11 @@ class MockGeminiClient:
         tokens = max(1, len(prompt) // 4)
         if schema is ParsedCV:
             return self._parse_cv(prompt), tokens
+        if schema is ParsedJob:
+            return self._read_job(prompt), tokens
         if schema is DraftedEmail:
+            if _extract_prompt_field(prompt, "The job"):
+                return self._draft_job_email(prompt), tokens
             return self._draft_email(prompt), tokens
         raise ValueError(f"Unsupported schema for mock client: {schema!r}")
 
@@ -121,6 +136,61 @@ class MockGeminiClient:
             projects=projects,
             education=education,
             links=links,
+        )
+
+    @staticmethod
+    def _read_job(prompt: str) -> ParsedJob:
+        """Only what the post spells out: labelled fields and known tools."""
+        text = prompt.split("<<<JOB POST", 1)[-1].split("JOB POST>>>", 1)[0].strip()
+        skills = [s.strip() for s in _extract_prompt_field(prompt, "Candidate's skills").split(",")]
+        first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+        def labelled(*labels):
+            for label in labels:
+                match = re.search(rf"(?im)^\s*{label}\s*:\s*(.+)$", text)
+                if match:
+                    return match.group(1).strip()
+            return ""
+
+        def closest(tool):
+            group = next((g for g in _SIMILAR_TOOLS if tool in g), ())
+            return next((s for s in skills if s in group and s != tool), "")
+
+        return ParsedJob(
+            company=labelled("company", "employer"),
+            title=labelled("job title", "title", "position", "role") or (first if len(first.split()) <= 6 else ""),
+            requirements=[
+                JobRequirement(name=term, closest=closest(term))
+                for term, regex in _TECH_RE if regex.search(text)
+            ],
+        )
+
+    @staticmethod
+    def _draft_job_email(prompt: str) -> DraftedEmail:
+        name = _extract_prompt_field(prompt, "Candidate") or "Applicant"
+        role = _extract_prompt_field(prompt, "The job")
+        company = _extract_prompt_field(prompt, "The company")
+        where = "" if company.startswith("the company (") else f" at {company}"
+        lead = [
+            s.strip() for s in _extract_prompt_field(prompt, "Skills to lead with").split(",")
+            if s.strip() and s.strip() != "none in particular"
+        ][:3]
+        project = _extract_prompt_field(prompt, "Work to open with").rstrip(". ")
+        if project in ("", "none listed"):
+            opening = f"Most of my recent work has been in {', '.join(lead) or 'software development'}."
+        elif _VERB_START.match(project):
+            opening = f"I {_lower_first(project)}."
+        else:
+            opening = f"My strongest project is {_lower_first(project)}."
+        formal = _extract_prompt_field(prompt, "Tone").lower().startswith("formal")
+        applying = "I am applying" if formal else "I'm applying"
+        using = f" and would bring {', '.join(lead)}" if lead else ""
+        title = re.sub(r"^the (.*) role$", r"\1", role) if role != "this role" else "Job"
+        return DraftedEmail(
+            subject=f"{title} application{': ' + lead[0] if lead else ''}, {name}",
+            body=f"{opening}\n\n{applying} for {role}{where}{using}. My CV is attached.",
+            skills_mentioned=lead,
+            project_mentioned=project,
         )
 
     @staticmethod

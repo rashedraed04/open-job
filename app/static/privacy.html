@@ -33,7 +33,7 @@
     <h1>Privacy policy</h1>
     <p class="updated">Last updated {{UPDATED_EN}}</p>
 
-    <p>OpenJobJo turns your CV into an application email and sends it, from your own Gmail account, to the companies you pick. This page says what data that takes, why, who else handles it, how long it is kept, and what you can ask us to do. It follows Jordan's Personal Data Protection Law No. 24 of 2023 and Regulation No. 68 of 2025.</p>
+    <p>OpenJobJo turns your CV into an application email and sends it, from your own Gmail account, to the companies you pick. It can also write an email for one job you paste, which you copy and send yourself. This page says what data that takes, why, who else handles it, how long it is kept, and what you can ask us to do. It follows Jordan's Personal Data Protection Law No. 24 of 2023 and Regulation No. 68 of 2025.</p>
 
     <h2>Who is responsible</h2>
     <p>OpenJobJo is run by {{OPERATOR_EN}}. For anything about your data, write to {{CONTACT_EN}}.</p>
@@ -46,7 +46,8 @@
         <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Kept for</th></tr></thead>
         <tbody>
           <tr><td><strong>Your CV file (PDF)</strong></td><td>To read your details and attach it to the emails you send</td><td>In server memory only while it is read, or while your emails are being sent. Never saved to disk or to our database.</td></tr>
-          <tr><td><strong>Details read from your CV</strong>: name, email, phone, role, skills, projects, education, links</td><td>To fill in the form and write your email</td><td>{{CACHE_PERIOD_EN}}, in server memory only</td></tr>
+          <tr><td><strong>Details read from your CV</strong>: name, email, phone, role, skills, projects, work experience, education, links</td><td>To fill in the form and write your email</td><td>{{CACHE_PERIOD_EN}}, in server memory only</td></tr>
+          <tr><td><strong>A job post you paste</strong>, and how it compares with your CV</td><td>To write an email for that job and show you what it asks for</td><td>In server memory only while your request is handled. Never saved to our database.</td></tr>
           <tr><td><strong>Your Gmail address and access token</strong> (encrypted)</td><td>To send the emails you approve from your own account</td><td>Until you click Disconnect, or {{TOKEN_PERIOD_EN}} after you connect</td></tr>
           <tr><td><strong>Send log</strong>: your address, the company's address, the subject, the first 200 characters of the email, and whether it was delivered</td><td>To stop the same company getting two emails from you</td><td>{{LOG_PERIOD_EN}}</td></tr>
           <tr><td><strong>Run records</strong>: how many emails a run sent or failed, and the IP address that started it</td><td>Rate limits and preventing abuse</td><td>{{CAMPAIGN_PERIOD_EN}}</td></tr>
@@ -58,7 +59,7 @@
       </table>
     </div>
     <p>Expired records are deleted automatically, when the app starts and every {{CLEANUP_PERIOD_EN}} while it runs. If our database provider keeps backups, copies there expire on its schedule. Our host also keeps short-term technical logs, such as the IP address and page of each request.</p>
-    <p>We don't profile you, score you, or make automated decisions about you. The AI reads your CV and drafts text; you decide what is sent. Please leave out sensitive details an application doesn't need, such as health, religion, or national ID numbers.</p>
+    <p>We don't build a profile of you or make automated decisions about you. If you paste a job post, the app compares it with your CV and shows a match score. Only you see that score, we don't store it on our server, and nothing is decided from it. The AI reads your CV and drafts text; you decide what is sent. Please leave out sensitive details an application doesn't need, such as health, religion, or national ID numbers.</p>
 
     <h2>What we get from Google when you click Connect Gmail</h2>
     <ul>
@@ -70,7 +71,7 @@
 
     <h2 id="transfers">Who else handles your data, and transfer outside Jordan</h2>
     <ul>
-      <li><strong>Google Gemini API</strong> receives the text of your CV and the details you edit, to extract information and draft the email. {{GEMINI_USE_EN}}</li>
+      <li><strong>Google Gemini API</strong> receives the text of your CV, the details you edit and any job post you paste, to extract information and draft the email. {{GEMINI_USE_EN}}</li>
       <li><strong>Google Gmail API</strong> sends the emails you start, with your CV attached.</li>
       <li><strong>Render</strong> hosts the app, so everything you send us passes through its servers.</li>
       <li><strong>Supabase</strong> hosts the database, which holds the records listed above.</li>
@@ -103,7 +104,7 @@
     <p>If your company doesn't want applications sent through OpenJobJo, write to {{CONTACT_EN}} with the address to block. Send it from that address or from the same domain, so we know the request is yours. We remove it from our directory and block it permanently: no user can email it through OpenJobJo again, even from their own list.</p>
 
     <h2>Cookies and your browser</h2>
-    <p>We set one cookie that remembers which Gmail account this browser connected (for up to {{TOKEN_PERIOD_EN}}), plus a short-lived cookie during Google sign-in. Your theme choice and unsent draft are saved only in your own browser, and the draft stays until you discard it or clear this site's data. Your consent choice is remembered until you close the tab. We use no analytics, advertising, or tracking cookies.</p>
+    <p>We set one cookie that remembers which Gmail account this browser connected (for up to {{TOKEN_PERIOD_EN}}), plus a short-lived cookie during Google sign-in. Your theme choice and latest drafts, including the job post you pasted, are saved only in your own browser, and a draft stays until you discard it or clear this site's data. Your consent choice is remembered until you close the tab. We use no analytics, advertising, or tracking cookies.</p>
 
     <h2>Age</h2>
     <p>If you are under 18, a parent or guardian must agree before you use OpenJobJo.</p>
@@ -116,7 +117,7 @@
     <h1>سياسة الخصوصية</h1>
     <p class="updated">آخر تحديث: {{UPDATED_AR}}</p>
 
-    <p>يحوّل OpenJobJo سيرتك الذاتية إلى رسالة تقديم على عمل، ويرسلها من حسابك أنت على Gmail إلى الشركات التي تختارها. توضح هذه الصفحة البيانات اللازمة لذلك، وسبب استخدامها، ومن يتعامل معها غيرنا، ومدة الاحتفاظ بها، وما يحق لك أن تطلبه منا. وهي تستند إلى قانون حماية البيانات الشخصية الأردني رقم (24) لسنة 2023 والنظام رقم (68) لسنة 2025.</p>
+    <p>يحوّل OpenJobJo سيرتك الذاتية إلى رسالة تقديم على عمل، ويرسلها من حسابك أنت على Gmail إلى الشركات التي تختارها. ويمكنه أيضًا كتابة رسالة لوظيفة محددة تلصق إعلانها، فتنسخها وترسلها بنفسك. توضح هذه الصفحة البيانات اللازمة لذلك، وسبب استخدامها، ومن يتعامل معها غيرنا، ومدة الاحتفاظ بها، وما يحق لك أن تطلبه منا. وهي تستند إلى قانون حماية البيانات الشخصية الأردني رقم (24) لسنة 2023 والنظام رقم (68) لسنة 2025.</p>
 
     <h2>الجهة المسؤولة</h2>
     <p>المسؤول عن OpenJobJo هو {{OPERATOR_AR}}. لأي أمر يخص بياناتك، راسلنا على {{CONTACT_AR}}.</p>
@@ -129,7 +130,8 @@
         <thead><tr><th scope="col">البيانات</th><th scope="col">السبب</th><th scope="col">مدة الاحتفاظ</th></tr></thead>
         <tbody>
           <tr><td><strong>ملف سيرتك الذاتية (PDF)</strong></td><td>لقراءة بياناتك وإرفاقه بالرسائل التي ترسلها</td><td>في ذاكرة الخادم فقط أثناء قراءته أو أثناء إرسال رسائلك. لا يُحفظ على القرص ولا في قاعدة بياناتنا.</td></tr>
-          <tr><td><strong>التفاصيل المقروءة من سيرتك</strong>: الاسم والبريد الإلكتروني والهاتف والوظيفة والمهارات والمشاريع والتعليم والروابط</td><td>لتعبئة النموذج وكتابة رسالتك</td><td>{{CACHE_PERIOD_AR}}، في ذاكرة الخادم فقط</td></tr>
+          <tr><td><strong>التفاصيل المقروءة من سيرتك</strong>: الاسم والبريد الإلكتروني والهاتف والوظيفة والمهارات والمشاريع والخبرة العملية والتعليم والروابط</td><td>لتعبئة النموذج وكتابة رسالتك</td><td>{{CACHE_PERIOD_AR}}، في ذاكرة الخادم فقط</td></tr>
+          <tr><td><strong>إعلان الوظيفة الذي تلصقه</strong> ونتيجة مقارنته بسيرتك الذاتية</td><td>لكتابة رسالة لتلك الوظيفة وعرض ما تطلبه</td><td>في ذاكرة الخادم فقط أثناء معالجة طلبك. لا يُحفظ في قاعدة بياناتنا.</td></tr>
           <tr><td><strong>عنوان Gmail الخاص بك ورمز الوصول</strong> (مشفّر)</td><td>لإرسال الرسائل التي توافق عليها من حسابك</td><td>حتى تضغط Disconnect، أو {{TOKEN_PERIOD_AR}} من وقت الربط</td></tr>
           <tr><td><strong>سجل الإرسال</strong>: عنوانك وعنوان الشركة والموضوع وأول 200 حرف من الرسالة ونتيجة الإرسال</td><td>لمنع وصول رسالتين منك إلى الشركة نفسها</td><td>{{LOG_PERIOD_AR}}</td></tr>
           <tr><td><strong>سجلات التشغيل</strong>: عدد الرسائل المرسلة والفاشلة وعنوان IP الذي بدأ الإرسال</td><td>لتحديد عدد الطلبات ومنع إساءة الاستخدام</td><td>{{CAMPAIGN_PERIOD_AR}}</td></tr>
@@ -141,7 +143,7 @@
       </table>
     </div>
     <p>تُحذف السجلات المنتهية تلقائيًا عند بدء تشغيل التطبيق وكل {{CLEANUP_PERIOD_AR}} أثناء عمله. إذا كان مزوّد قاعدة البيانات يحتفظ بنسخ احتياطية، فإن النسخ الموجودة فيها تنتهي وفق جدوله. كما يحتفظ مزوّد الاستضافة بسجلات تقنية قصيرة الأمد، مثل عنوان IP والصفحة المطلوبة.</p>
-    <p>لا ننشئ ملفًا تعريفيًا عنك، ولا نقيّمك، ولا نتخذ قرارات آلية بشأنك. يقرأ الذكاء الاصطناعي سيرتك ويصوغ مسودة، وأنت من يقرر ما يُرسل. نرجو ألا تدرج بيانات حساسة لا يحتاجها طلب العمل، مثل الحالة الصحية أو الديانة أو الرقم الوطني.</p>
+    <p>لا ننشئ ملفًا تعريفيًا عنك، ولا نتخذ قرارات آلية بشأنك. إذا ألصقت إعلان وظيفة، يقارنه التطبيق بسيرتك الذاتية ويعرض لك نسبة التطابق. أنت وحدك من يرى هذه النسبة، ولا نحفظها على خادمنا، ولا يُبنى عليها أي قرار. يقرأ الذكاء الاصطناعي سيرتك ويصوغ مسودة، وأنت من يقرر ما يُرسل. نرجو ألا تدرج بيانات حساسة لا يحتاجها طلب العمل، مثل الحالة الصحية أو الديانة أو الرقم الوطني.</p>
 
     <h2>ما نحصل عليه من Google عند ربط Gmail</h2>
     <ul>
@@ -153,7 +155,7 @@
 
     <h2 id="transfers-ar">من يتعامل مع بياناتك غيرنا، ونقلها خارج الأردن</h2>
     <ul>
-      <li><strong>Google Gemini API</strong>: يستلم نص سيرتك الذاتية والتفاصيل التي تعدّلها، لاستخراج المعلومات وصياغة الرسالة. {{GEMINI_USE_AR}}</li>
+      <li><strong>Google Gemini API</strong>: يستلم نص سيرتك الذاتية والتفاصيل التي تعدّلها وأي إعلان وظيفة تلصقه، لاستخراج المعلومات وصياغة الرسالة. {{GEMINI_USE_AR}}</li>
       <li><strong>Google Gmail API</strong>: يرسل الرسائل التي تبدأ إرسالها، مع سيرتك مرفقة.</li>
       <li><strong>Render</strong>: يستضيف التطبيق، ولذلك يمر كل ما ترسله إلينا عبر خوادمه.</li>
       <li><strong>Supabase</strong>: يستضيف قاعدة البيانات التي تحوي السجلات المذكورة أعلاه.</li>
@@ -186,7 +188,7 @@
     <p>إذا كانت شركتكم لا ترغب في استلام طلبات عبر OpenJobJo، فراسلونا على {{CONTACT_AR}} واذكروا العنوان المطلوب حظره. أرسلوا الطلب من العنوان نفسه أو من النطاق نفسه لنتأكد من أنه منكم. سنزيله من دليلنا ونحظره بشكل دائم، فلا يستطيع أي مستخدم مراسلته عبر OpenJobJo بعد ذلك، حتى من قائمته الخاصة.</p>
 
     <h2>ملفات تعريف الارتباط ومتصفحك</h2>
-    <p>نستخدم ملف تعريف ارتباط واحدًا يتذكر حساب Gmail المرتبط بهذا المتصفح (لمدة أقصاها {{TOKEN_PERIOD_AR}})، وآخر قصير الأمد أثناء تسجيل الدخول إلى Google. يُحفظ اختيارك للمظهر ومسودتك غير المرسلة في متصفحك فقط، وتبقى المسودة حتى تتجاهلها أو تمسح بيانات الموقع. ونتذكر موافقتك حتى تغلق علامة التبويب. لا نستخدم ملفات للتحليلات أو الإعلانات أو التتبع.</p>
+    <p>نستخدم ملف تعريف ارتباط واحدًا يتذكر حساب Gmail المرتبط بهذا المتصفح (لمدة أقصاها {{TOKEN_PERIOD_AR}})، وآخر قصير الأمد أثناء تسجيل الدخول إلى Google. يُحفظ اختيارك للمظهر وآخر مسوداتك، ومنها إعلان الوظيفة الذي ألصقته، في متصفحك فقط، وتبقى المسودة حتى تتجاهلها أو تمسح بيانات الموقع. ونتذكر موافقتك حتى تغلق علامة التبويب. لا نستخدم ملفات للتحليلات أو الإعلانات أو التتبع.</p>
 
     <h2>العمر</h2>
     <p>إذا كان عمرك أقل من 18 سنة، فيجب أن يوافق أحد والديك أو وليّ أمرك قبل استخدام OpenJobJo.</p>

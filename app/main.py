@@ -31,8 +31,17 @@ from app.adapters.base import EmailDeliveryAdapter
 from app.adapters.oauth import OAuthNotConfigured, OAuthTokenStore
 from app.adapters.sandbox import SandboxAdapter
 from app.ai.extraction import ScannedPDFError
+from app.ai.job import (
+    JobTextError,
+    clean_job_text,
+    job_rules,
+    match_job,
+    normalise_job,
+    read_job,
+    write_job_email,
+)
 from app.ai.pipeline import TONES, default_goal, parse_cv_bytes, write_email
-from app.ai.schemas import Goal, ParsedCV, Tone
+from app.ai.schemas import Goal, ParsedCV, ParsedJob, Tone
 from app.ai.slop import MAX_WORDS, lint_email
 from app.campaign_store import create_campaign, update_campaign
 from app.companies import (
@@ -398,6 +407,14 @@ class WriteEmailRequest(BaseModel):
     tone: Tone = "concise"
     goal: Optional[Goal] = None
     note: str = ""
+    # Set for an email about one job; ``goal`` is ignored then.
+    job: Optional[ParsedJob] = None
+    consent: bool = False
+
+
+class ReadJobRequest(BaseModel):
+    parsed: ParsedCV
+    job_text: str = ""
     consent: bool = False
 
 
@@ -405,6 +422,7 @@ class LintRequest(BaseModel):
     subject: str = ""
     body: str = ""
     parsed: Optional[ParsedCV] = None
+    job: Optional[ParsedJob] = None
 
 
 @app.post("/api/cv/parse")
@@ -446,9 +464,44 @@ async def api_cv_parse(
     }
 
 
+@app.post("/api/job/read")
+async def api_job_read(req: ReadJobRequest, request: Request):
+    """Read a pasted job post and compare it with the CV. Nothing is stored:
+    the browser keeps the result and sends it back to write the email."""
+    _require_consent(req.consent, "job")
+    ip = get_client_ip(request)
+    can_use, reason = rate_limiter.can_use_ai(ip)
+    if not can_use:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=reason)
+
+    try:
+        text = clean_job_text(req.job_text)
+    except JobTextError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+
+    try:
+        job = await asyncio.to_thread(read_job, req.parsed, text)
+    except JobTextError as exc:
+        rate_limiter.record_ai(ip)  # the model was asked before we could tell
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+    except Exception as exc:
+        # The error can quote the post, so only its type is logged.
+        logger.error("Job reading failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The AI couldn't read the job just now. Please try again.",
+        )
+
+    rate_limiter.record_ai(ip)
+    return {"job": job.model_dump(), "match": match_job(req.parsed, job).to_dict()}
+
+
 @app.post("/api/ai/email")
 async def api_ai_email(req: WriteEmailRequest, request: Request):
-    """Stage 2: write ONE email from the CV, checked by the anti-slop checker."""
+    """Stage 2: write ONE email from the CV, checked by the anti-slop checker.
+
+    With ``job`` it is written for that job, and the match comes back with it.
+    """
     # A saved draft reaches this without a parse, and it goes to Gemini too.
     _require_consent(req.consent, "email")
     ip = get_client_ip(request)
@@ -457,17 +510,24 @@ async def api_ai_email(req: WriteEmailRequest, request: Request):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=reason)
 
     note = sanitize_multiline(req.note, 300)
+    match = None
     try:
-        result = await asyncio.to_thread(write_email, req.parsed, req.tone, req.goal, note)
-    except Exception:
-        logger.exception("AI email writing failed")
+        if req.job is not None:
+            result, match = await asyncio.to_thread(write_job_email, req.parsed, req.job, req.tone, note)
+        else:
+            result = await asyncio.to_thread(write_email, req.parsed, req.tone, req.goal, note)
+    except Exception as exc:
+        # A validation error quotes the draft, so only its type is logged.
+        logger.error("AI email writing failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI writer is temporarily unavailable. Please try again.",
         )
 
     rate_limiter.record_ai(ip)
-    return result.to_dict()
+    if match is None:
+        return result.to_dict()
+    return {**result.to_dict(), "match": match.to_dict()}
 
 
 @app.post("/api/email/lint")
@@ -483,7 +543,11 @@ def api_email_lint(req: LintRequest, request: Request):
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="That email is far too long to check.",
         )
-    return lint_email(req.subject, req.body, req.parsed).to_dict()
+    rules = None
+    if req.job is not None:
+        job = normalise_job(req.job)
+        rules = job_rules(job, match_job(req.parsed or ParsedCV(), job))
+    return lint_email(req.subject, req.body, req.parsed, job=rules).to_dict()
 
 
 # ── Gmail OAuth2 consent flow ────────────────────────────────────────────────
