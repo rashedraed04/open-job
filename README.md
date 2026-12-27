@@ -23,8 +23,9 @@ output · PyMuPDF · server-sent events · vanilla JS (no build step) · Docker
 ## The flow
 
 1. **Upload your CV.** The PDF is validated, its text extracted, and Gemini
-   returns a strict `ParsedCV` (name, contact, skills, projects, education).
-   You can correct any field; the email can only use what is there.
+   returns a strict `ParsedCV` (name, contact, skills, projects, work
+   experience, education). You can correct any field; the email can only use
+   what is there.
 2. **Review one email.** The AI writes the middle paragraphs only. The greeting
    (`Dear {company} team,`), sign-off and signature are composed in code from
    your CV, so they can't drift into filler or invent a phone number. A live
@@ -37,6 +38,20 @@ output · PyMuPDF · server-sent events · vanilla JS (no build step) · Docker
    delivery log. Demo mode runs the whole thing without sending anything.
 
 ![Sending: each row resolves as the email is delivered](docs/screenshots/sending.png)
+
+### Or write for one specific job
+
+The start screen offers a second path. Paste a job post (English or Arabic) and
+OpenJobJo writes one email for it, which you copy and send yourself.
+
+- **Read.** Gemini lists what the post asks for and suggests the closest CV skill
+  for each item. The post is untrusted input, like the CV.
+- **Match, in code.** Every suggestion is checked against the CV and thrown away
+  if the CV doesn't contain it. Must-haves count double in the match score.
+- **Write.** The writer sees the confirmed matches and isn't told what is missing.
+  If the job wants Kubernetes and the CV has Docker, the email leads with Docker.
+  The checker rejects a draft that names a missing skill, or credits a tool to a
+  project whose CV line doesn't mention it.
 
 ---
 
@@ -239,9 +254,11 @@ app/
   templates_engine.py {company} rendering, attachment naming
   ai/
     pipeline.py       Parse → write → check → retry → fallback
+    job.py            Read a job post → match → score → write for it
+    terms.py          Whole-term skill matching (Java is not JavaScript)
     slop.py           The anti-slop checker
     gemini.py         Gemini client + deterministic mock
-    schemas.py        ParsedCV / DraftedEmail
+    schemas.py        ParsedCV / ParsedJob / DraftedEmail
   adapters/           Sandbox / SMTP / Gmail API transports
   static/             index.html, privacy.html, terms.html, app.css, app.js,
                       lightfall.js (animated background), self-hosted Inter

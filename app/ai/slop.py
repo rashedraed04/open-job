@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple
 
 from app.ai.schemas import ParsedCV
+from app.ai.terms import CASE_SENSITIVE, TermIndex, term_pattern
 
 Severity = Literal["block", "error", "warn"]
 Field = Literal["subject", "body"]
@@ -149,8 +150,7 @@ HEDGES: Tuple[str, ...] = (
 
 # Technologies the checker can recognise. Any of these in the email must also
 # appear somewhere in the parsed CV, otherwise it is an invented claim.
-# Entries in _CASE_SENSITIVE are only matched in their exact casing because the
-# lowercase form is an ordinary English word ("go", "swift", "express").
+# Entries in CASE_SENSITIVE are only matched in their exact casing.
 TECH_VOCABULARY: Tuple[str, ...] = (
     "Python", "JavaScript", "TypeScript", "React", "React Native", "Angular",
     "Vue", "Next.js", "Node.js", "Express", "Django", "Flask", "FastAPI",
@@ -164,7 +164,11 @@ TECH_VOCABULARY: Tuple[str, ...] = (
     "Unity", "Power BI", "Tableau", "Jira", "CI/CD", "GitHub Actions",
     "Selenium", "Cypress", "Jest", "pytest", "Kafka", "RabbitMQ", "Elasticsearch",
 )
-_CASE_SENSITIVE = frozenset({"Go", "Swift", "Express", "Spring", "Unity", "Rust", "Rails", "Dart"})
+
+_MONTHS = frozenset(
+    "January February March April May June July August September October November December "
+    "Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec Present Now Summer Winter Spring Autumn Fall".split()
+)
 
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'+#.\-/]*")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -187,6 +191,19 @@ _LEFTOVER_PATTERNS: Tuple[Tuple[re.Pattern, str], ...] = (
     (re.compile(r"\blorem ipsum\b", re.IGNORECASE), "Placeholder text"),
     (re.compile(r"\bX{3,}\b"), "Placeholder text"),
 )
+
+
+@dataclass(frozen=True)
+class JobRules:
+    """Extra rules for an email written for one specific job.
+
+    ``missing`` holds what the job asks for and the CV doesn't have. The email
+    can't name any of it, except inside the job title or company name.
+    """
+
+    company: str = ""
+    title: str = ""
+    missing: Tuple[str, ...] = ()
 
 
 # ── Report types ─────────────────────────────────────────────────────────────
@@ -272,26 +289,74 @@ _HEDGE_RE = [(p, _phrase_regex(p)) for p in HEDGES]
 
 
 def _tech_regex(term: str) -> re.Pattern:
-    flags = 0 if term in _CASE_SENSITIVE else re.IGNORECASE
+    flags = 0 if term in CASE_SENSITIVE else re.IGNORECASE
     return re.compile(rf"(?<![A-Za-z0-9.]){re.escape(term)}(?![A-Za-z0-9+#])", flags)
 
 
 _TECH_RE = [(t, _tech_regex(t)) for t in TECH_VOCABULARY]
 
 
-def _alnum(value: str) -> str:
-    return re.sub(r"[^a-z0-9+#]", "", value.lower())
+def cv_terms(parsed: ParsedCV) -> TermIndex:
+    """Everything the email is allowed to claim, searchable by whole term."""
+    return TermIndex([parsed.full_name, *parsed.target_roles, *parsed.skills,
+                      *parsed.projects, *parsed.experience, *parsed.education])
 
 
-def cv_corpus(parsed: ParsedCV) -> str:
-    """Everything the email is allowed to claim, as one searchable string."""
-    parts: List[str] = [parsed.full_name, *parsed.target_roles, *parsed.skills,
-                        *parsed.projects, *parsed.education]
-    return "\n".join(p for p in parts if p)
+def unknown_tech(text: str, parsed: ParsedCV) -> List[str]:
+    """Technologies named in *text* that the CV doesn't have."""
+    known = cv_terms(parsed)
+    return [term for term, regex in _TECH_RE if regex.search(text) and term not in known]
 
 
-def _in_corpus(term: str, corpus_lower: str, corpus_alnum: str) -> bool:
-    return term.lower() in corpus_lower or (_alnum(term) and _alnum(term) in corpus_alnum)
+_PROPER_NOUN = re.compile(r"\b[A-Z][A-Za-z0-9]{2,}\b")
+
+
+def _entry_names(entry: str, elsewhere: str) -> List[str]:
+    """Names that identify one CV entry: "CampusRide", or the employer.
+
+    The first word is skipped (it is a verb or a job title), as is anything
+    another entry also says, and any technology.
+    """
+    first = re.match(r"\W*\w+", entry)
+    names = _PROPER_NOUN.findall(entry, first.end() if first else 0)
+    return [n for n in dict.fromkeys(names)
+            if not re.search(rf"\b{re.escape(n)}\b", elsewhere)
+            and not any(regex.fullmatch(n) for _, regex in _TECH_RE)
+            and n not in _MONTHS]
+
+
+def _misplaced_tech(body: str, parsed: ParsedCV) -> Iterable[Tuple[re.Match, int, str]]:
+    """Technologies credited to a project or employer whose CV line lacks them.
+
+    Only looks at a clause that names exactly one entry, so listing other skills
+    in the next sentence is fine. Yields (match, offset, entry name).
+    """
+    entries = [*parsed.projects, *parsed.experience]
+    named = []
+    for i, entry in enumerate(entries):
+        others = "\n".join([*entries[:i], *entries[i + 1:], *parsed.education, parsed.full_name])
+        named.append((_entry_names(entry, others), TermIndex([entry])))
+    for sentence, offset in _sentences(body):
+        hits = [(names, index) for names, index in named
+                if any(re.search(rf"\b{re.escape(n)}\b", sentence) for n in names)]
+        if len(hits) != 1:
+            continue
+        names, index = hits[0]
+        name = next(n for n in names if re.search(rf"\b{re.escape(n)}\b", sentence))
+        for term, regex in _TECH_RE:
+            if term not in index:
+                for m in regex.finditer(sentence):
+                    yield m, offset, name
+
+
+def _name_spans(text: str, names: Iterable[str]) -> List[Tuple[int, int]]:
+    """Where *text* repeats one of *names* exactly, ignoring case."""
+    return [m.span() for name in names if name
+            for m in re.finditer(re.escape(name), text, re.IGNORECASE)]
+
+
+def _overlaps(start: int, end: int, spans: Iterable[Tuple[int, int]]) -> bool:
+    return any(s < end and start < e for s, e in spans)
 
 
 def _body_start(body: str) -> int:
@@ -343,7 +408,9 @@ def lint_email(
     body: str,
     parsed: Optional[ParsedCV] = None,
     skills_mentioned: Sequence[str] = (),
+    job: Optional[JobRules] = None,
 ) -> LintReport:
+    """Check one email. *job* turns on the rules for a job-specific email."""
     subject = subject or ""
     body = body or ""
     issues: List[Issue] = []
@@ -361,9 +428,15 @@ def lint_email(
                 issues.append(Issue(
                     "template_leftover", "clean", "block",
                     f"{label} “{m.group(0)}” would be sent as-is. Replace it with real text"
-                    f" (only {PLACEHOLDER} is filled in automatically).",
+                    + ("." if job else f" (only {PLACEHOLDER} is filled in automatically)."),
                     field_name, m.start(), m.end(), m.group(0),
                 ))
+        for m in re.finditer(re.escape(PLACEHOLDER), text) if job else ():
+            issues.append(Issue(
+                "template_leftover", "clean", "block",
+                f"{PLACEHOLDER} isn’t filled in for a single job. Write the company’s name.",
+                field_name, m.start(), m.end(), m.group(0),
+            ))
 
     # ── Length ──
     if words > HARD_MAX_WORDS:
@@ -410,34 +483,53 @@ def lint_email(
                  seen)
 
     # ── Grounding: every technology must exist in the CV ──
+    # In a job email, neither may anything the job wants and the CV lacks.
     if parsed is not None:
-        corpus = cv_corpus(parsed)
-        corpus_lower = corpus.lower()
-        corpus_alnum = _alnum(corpus)
-        flagged: set = set()
+        known = cv_terms(parsed)
+        ungrounded = [regex for term, regex in _TECH_RE if term not in known]
+        ungrounded += [term_pattern(term) for term in (job.missing if job else ())]
         for field_name, text in (("subject", subject), ("body", body)):
-            for term, regex in _TECH_RE:
+            # Naming the job itself is not a claim to have the skill in its title.
+            skip = _name_spans(text, (job.title, job.company)) if job else []
+            for regex in ungrounded:
                 for m in regex.finditer(text):
-                    if _in_corpus(term, corpus_lower, corpus_alnum):
+                    if _overlaps(m.start(), m.end(), skip):
                         continue
-                    if any(f[0] == field_name and f[1] < m.end() and m.start() < f[2] for f in flagged):
-                        continue
-                    flagged.add((field_name, m.start(), m.end()))
+                    skip.append(m.span())
                     issues.append(Issue(
                         "ungrounded_skill", "grounded", "error",
                         f"{m.group(0)} isn’t in your CV. Only mention technologies you listed.",
                         field_name, m.start(), m.end(), m.group(0),
                     ))
+            if job is not None and field_name == "body":
+                for m, offset, name in _misplaced_tech(text, parsed):
+                    start_at, end_at = offset + m.start(), offset + m.end()
+                    if _overlaps(start_at, end_at, skip):
+                        continue
+                    skip.append((start_at, end_at))
+                    issues.append(Issue(
+                        "misplaced_skill", "grounded", "error",
+                        f"Your CV doesn’t say you used {m.group(0)} for {name}. "
+                        "Move it to its own sentence, or add it to that entry.",
+                        field_name, start_at, end_at, m.group(0),
+                    ))
         allowed = {s.strip().lower() for s in parsed.skills}
         for skill in skills_mentioned:
-            if skill.strip().lower() not in allowed and not _in_corpus(skill, corpus_lower, corpus_alnum):
+            if skill.strip().lower() not in allowed and skill not in known:
                 issues.append(Issue(
                     "invented_skill", "grounded", "error",
                     f"Invented skill {skill!r}: it does not exist in the parsed CV.",
                 ))
 
     # ── Personalisation ──
-    if body.strip() and PLACEHOLDER not in body and PLACEHOLDER not in subject:
+    if job is not None:
+        names = [n for n in (job.company, job.title) if n]
+        if body.strip() and names and not _name_spans(f"{subject}\n{body}", names):
+            issues.append(Issue(
+                "not_personalised", "personal", "warn",
+                f"Mention {' or '.join(names)} so it’s clear which job this is for.",
+            ))
+    elif body.strip() and PLACEHOLDER not in body and PLACEHOLDER not in subject:
         issues.append(Issue(
             "not_personalised", "personal", "warn",
             f"Add {PLACEHOLDER} somewhere so each company sees its own name.",
@@ -493,6 +585,8 @@ def lint_email(
             status = "pass"
         if group == "length":
             label = f"{words} / {MAX_WORDS} words"
+        elif group == "personal" and job is not None:
+            label = "Names this job"
         checks.append(Check(group, label, status))
 
     return LintReport(

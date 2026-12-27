@@ -43,11 +43,13 @@ class ParsedCV(BaseModel):
     target_roles: List[str] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)
     projects: List[str] = Field(default_factory=list)
+    experience: List[str] = Field(default_factory=list)
     education: List[str] = Field(default_factory=list)
     links: List[str] = Field(default_factory=list)
 
     @field_validator(
-        "target_roles", "skills", "projects", "education", "links", mode="before"
+        "target_roles", "skills", "projects", "experience", "education", "links",
+        mode="before",
     )
     @classmethod
     def _normalise_lists(cls, value):
@@ -63,6 +65,53 @@ class ParsedCV(BaseModel):
     def _normalise_level(cls, value):
         value = str(value or "").strip().lower()
         return value if value in ("student", "graduate", "experienced") else ""
+
+
+class JobRequirement(BaseModel):
+    """One thing a job post asks for, as read by the model.
+
+    ``closest`` and ``evidence`` are only suggestions: ``app.ai.job`` checks them
+    against the CV before anything is shown or written.
+    """
+
+    name: str = ""
+    kind: str = Field(
+        default="tool",
+        description='One of "tool", "area" or "qualification".',
+    )
+    must_have: bool = True
+    closest: str = ""
+    evidence: str = ""
+
+    @field_validator("name", "closest", "evidence", mode="before")
+    @classmethod
+    def _normalise_text(cls, value):
+        return str(value or "").strip()
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _normalise_kind(cls, value):
+        value = str(value or "").strip().lower()
+        return value if value in ("tool", "area", "qualification") else "tool"
+
+
+class ParsedJob(BaseModel):
+    """What a pasted job post asks for."""
+
+    company: str = ""
+    title: str = ""
+    tasks: List[str] = Field(default_factory=list)
+    requirements: List[JobRequirement] = Field(default_factory=list)
+
+    @field_validator("company", "title", mode="before")
+    @classmethod
+    def _normalise_text(cls, value):
+        return str(value or "").strip()
+
+    @field_validator("tasks", mode="before")
+    @classmethod
+    def _normalise_tasks(cls, value):
+        return _clean_list(value)
 
 
 class DraftedEmail(BaseModel):

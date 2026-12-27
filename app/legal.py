@@ -12,8 +12,8 @@ from app import config
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 # Bump together with the page text. Logged with every consent.
-POLICY_VERSION = "2026-12-25"
-_UPDATED = {"EN": "December 25, 2026", "AR": "25 كانون الأول 2026"}
+POLICY_VERSION = "2026-12-27"
+_UPDATED = {"EN": "December 27, 2026", "AR": "27 كانون الأول 2026"}
 
 _UNITS = (
     # seconds, English, Arabic: one, two, 3 to 10, 11 to 99

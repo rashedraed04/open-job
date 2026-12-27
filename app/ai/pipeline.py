@@ -15,7 +15,7 @@ grounded fallback instead of a sloppy or hallucinated draft.
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from app.ai.cache import TTLCache
 from app.ai.extraction import extract_pdf_text, pdf_sha256
@@ -47,7 +47,10 @@ PARSE_SYSTEM = (
     "still studying, 'graduate' if they graduated within about two years or "
     "have no full-time experience, 'experienced' otherwise. Each 'projects' "
     "entry keeps the project's name plus its full description, tools and "
-    "numbers as written in the CV, never the name alone."
+    "numbers as written in the CV, never the name alone. Each 'experience' "
+    "entry is one job, internship, training placement or volunteer role: its "
+    "title, employer, dates and what the person did, with tools and numbers as "
+    "written in the CV. Put each item under 'projects' or 'experience', not both."
 )
 
 _PARSE_PROMPT = """Extract the candidate's details from the CV between the markers.
@@ -94,7 +97,7 @@ GOALS: Dict[str, str] = {
     "junior": "a junior / entry-level full-time role",
 }
 
-_BANNED_FOR_PROMPT = ", ".join(
+BANNED_FOR_PROMPT = ", ".join(
     f'"{p}"' for p in (*GENERIC_OPENINGS[:8], *FILLER_PHRASES[:18], *AI_VOCABULARY[:20])
 )
 
@@ -105,7 +108,7 @@ DRAFT_SYSTEM = (
     "no sign-off, no name or contact details at the end. Use only facts from "
     "the candidate data you are given; you know nothing about the company. Write "
     "the literal token {company} wherever the company's name belongs. Never use "
-    "these phrases or words: " + _BANNED_FOR_PROMPT + ". No exclamation marks, "
+    "these phrases or words: " + BANNED_FOR_PROMPT + ". No exclamation marks, "
     "at most one em dash. 'skills_mentioned' must be copied verbatim from the "
     "candidate's skills list. Never add outcomes, duties or benefits that the "
     "candidate data does not state. Use the project's numbers when it has them."
@@ -160,6 +163,7 @@ def _normalise_parsed(parsed: ParsedCV) -> ParsedCV:
         target_roles=[r.strip()[:120] for r in parsed.target_roles if r.strip()][:6],
         skills=[s.strip()[:80] for s in parsed.skills if s.strip()][:30],
         projects=[p.strip()[:300] for p in parsed.projects if p.strip()][:10],
+        experience=[e.strip()[:400] for e in parsed.experience if e.strip()][:8],
         education=[e.strip()[:200] for e in parsed.education if e.strip()][:10],
         links=[u.strip()[:200] for u in parsed.links if u.strip()][:10],
     )
@@ -234,7 +238,7 @@ _TRAILING_SIGNOFF = re.compile(
 )
 
 
-def _clean_model_body(body: str) -> str:
+def clean_model_body(body: str) -> str:
     """Remove any greeting/sign-off the model added despite instructions."""
     body = (body or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     body = _LEADING_GREETING.sub("", body, count=1)
@@ -246,13 +250,14 @@ def _clean_model_body(body: str) -> str:
     return body.strip()
 
 
-def compose_email(parsed: ParsedCV, tone: str, middle: str) -> str:
+def compose_email(parsed: ParsedCV, tone: str, middle: str, greeting: str = "") -> str:
+    """Wrap the middle paragraphs. *greeting* replaces the ``{company}`` one."""
     spec = TONES.get(tone) or TONES["concise"]
-    greeting = str(spec["greeting"]).replace("{company}", PLACEHOLDER)
+    greeting = greeting or str(spec["greeting"]).replace("{company}", PLACEHOLDER)
     return f"{greeting}\n\n{middle.strip()}\n\n{build_signature(parsed, str(spec['signoff']))}"
 
 
-def _clean_subject(subject: str) -> str:
+def clean_subject(subject: str) -> str:
     subject = sanitize_single_line(subject, MAX_SUBJECT_CHARS)
     subject = re.sub(r"\{\{\s*company\s*\}\}|\[\s*company( name)?\s*\]", PLACEHOLDER, subject, flags=re.I)
     return subject.rstrip(".")
@@ -265,10 +270,16 @@ def collect_facts(parsed: ParsedCV, subject: str, body: str) -> List[Fact]:
     for skill in parsed.skills:
         if re.search(rf"(?<![a-z0-9]){re.escape(skill.lower())}(?![a-z0-9+#])", text):
             facts.append(Fact("skill", skill, "Skills section of your CV"))
-    for project in parsed.projects:
-        words = [w for w in re.findall(r"[a-z0-9][a-z0-9+#.-]{3,}", project.lower())][:6]
-        if words and sum(1 for w in words if w in text) >= min(2, len(words)):
-            facts.append(Fact("project", project, "Projects section of your CV"))
+    for kind, entries, source in (
+        ("project", parsed.projects, "Projects section of your CV"),
+        ("role", parsed.experience, "Work experience in your CV"),
+    ):
+        for entry in entries:
+            words = re.findall(r"[a-z0-9][a-z0-9+#.-]{3,}", entry.lower())[:6]
+            # A role opens with its title, which a job email may repeat by chance.
+            needed = 3 if kind == "role" else 2
+            if words and sum(1 for w in words if w in text) >= min(needed, len(words)):
+                facts.append(Fact(kind, entry, source))
     for edu in parsed.education[:2]:
         if edu.lower()[:24] in text:
             facts.append(Fact("education", edu, "Education section of your CV"))
@@ -315,67 +326,75 @@ def _lower_first(text: str) -> str:
     return text
 
 
+def join_words(items: Sequence[str]) -> str:
+    """``a, b and c``"""
+    return ", ".join(items[:-1]) + f" and {items[-1]}" if len(items) > 1 else "".join(items)
+
+
+def fallback_opening(project: str, skills: Sequence[str]) -> str:
+    """First sentence of a fallback email: the project, as the CV words it."""
+    project = project.rstrip(". ")
+    if not project:
+        return f"Most of my recent work has been in {join_words(skills) or 'software development'}."
+    if re.match(r"(?i)(built|developed|designed|created|wrote|led|shipped|implemented|made)\b", project):
+        return f"Most recently, I {_lower_first(project)}."
+    if re.match(r"(?i)i\b", project):
+        return f"{project}."
+    return f"The project I'm proudest of is {_lower_first(project)}."
+
+
 def build_fallback_email(parsed: ParsedCV, tone: str, goal: str) -> Tuple[str, str]:
     """Grounded, slop-free email assembled only from CV fields."""
     name = parsed.full_name or "Applicant"
     skills = parsed.skills[:3]
-    skill_text = (
-        ", ".join(skills[:-1]) + f" and {skills[-1]}" if len(skills) > 1
-        else (skills[0] if skills else "software development")
-    )
-    project = _pick_project(parsed)
+    skill_text = join_words(skills) or "software development"
     goal_text = "an internship" if goal == "internship" else "a junior developer role"
     role = parsed.target_roles[0] if parsed.target_roles else "Software developer"
 
-    project = project.rstrip(". ")
-    if not project:
-        opening = f"Most of my recent work has been in {skill_text}."
-    elif re.match(r"(?i)(built|developed|designed|created|wrote|led|shipped|implemented|made)\b", project):
-        opening = f"Most recently, I {_lower_first(project)}."
-    elif re.match(r"(?i)i\b", project):
-        opening = f"{project}."
-    else:
-        opening = f"The project I'm proudest of is {_lower_first(project)}."
     # Education is already in the signature, so the body stays on the work.
-    study = ""
+    opening = fallback_opening(_pick_project(parsed), skills)
     ask = {
         "concise": f"{goal_text[0].upper()}{goal_text[1:]} at {PLACEHOLDER} is what I'm looking for, ideally working with {skill_text}.",
         "warm": f"I'd like to join {PLACEHOLDER} for {goal_text}, ideally on work involving {skill_text}.",
         "formal": f"I am applying for {goal_text} at {PLACEHOLDER}, where I would work with {skill_text}.",
     }.get(tone, f"I'm looking for {goal_text} at {PLACEHOLDER}.")
     close = "The attached CV has the details." if tone != "formal" else "The attached CV has the full details."
-    middle = f"{opening}{study}\n\n{ask} {close}"
+    middle = f"{opening}\n\n{ask} {close}"
     lead_skill = skills[0] if skills else "software"
     if goal == "internship":
         subject = f"Internship application: {lead_skill} developer, {name}"
     else:
         subject = f"{role} application ({lead_skill}), {name}"
-    return _clean_subject(subject), compose_email(parsed, tone, middle)
+    return clean_subject(subject), compose_email(parsed, tone, middle)
 
 
 # ── Stage 2: orchestration ───────────────────────────────────────────────────
 
-def write_email(
+def write_checked(
     parsed: ParsedCV,
-    tone: Tone = "concise",
-    goal: Optional[Goal] = None,
-    note: str = "",
+    *,
+    tone: str,
+    goal: str,
+    prompt: str,
+    system: str,
+    finish: Callable[[DraftedEmail], Tuple[str, str]],
+    fallback: Callable[[], Tuple[str, str]],
+    lint: Callable[..., LintReport],
     client=None,
 ) -> EmailResult:
-    """Write one CV-grounded email, check it, rewrite once, else fall back."""
-    tone = tone if tone in TONES else "concise"
-    goal = goal if goal in GOALS else default_goal(parsed)
-    prompt = _build_draft_prompt(parsed, tone, goal, note)
-    client = client or get_ai_client()
+    """Draft, check, rewrite once with the findings, else use the fallback.
 
+    *finish* turns a raw draft into the final subject and body, and *lint* checks
+    them: ``lint(subject, body, skills_mentioned=())``.
+    """
+    client = client or get_ai_client()
     attempts = 0
     last_report: Optional[LintReport] = None
     current_prompt = prompt
     for attempts in (1, 2):
-        draft, tokens = client.generate(current_prompt, DraftedEmail, DRAFT_SYSTEM)
-        subject = _clean_subject(draft.subject)
-        body = compose_email(parsed, tone, _clean_model_body(draft.body))
-        report = lint_email(subject, body, parsed, draft.skills_mentioned)
+        draft, tokens = client.generate(current_prompt, DraftedEmail, system)
+        subject, body = finish(draft)
+        report = lint(subject, body, draft.skills_mentioned)
         logger.info(
             "AI email tone=%s attempt=%d tokens=%d score=%d errors=%d",
             tone, attempts, tokens, report.score, len(report.errors),
@@ -384,7 +403,7 @@ def write_email(
             return EmailResult(
                 subject=subject, body=body, tone=tone, goal=goal, source="ai",
                 attempts=attempts, facts=collect_facts(parsed, subject, body),
-                lint=lint_email(subject, body, parsed),
+                lint=lint(subject, body),
             )
         last_report = report
         current_prompt = (
@@ -398,10 +417,35 @@ def write_email(
         attempts,
         [i.code for i in (last_report.errors if last_report else [])],
     )
-    subject, body = build_fallback_email(parsed, tone, goal)
+    subject, body = fallback()
     return EmailResult(
         subject=subject, body=body, tone=tone, goal=goal, source="fallback",
         attempts=attempts, facts=collect_facts(parsed, subject, body),
-        lint=lint_email(subject, body, parsed),
+        lint=lint(subject, body),
     )
 
+
+def write_email(
+    parsed: ParsedCV,
+    tone: Tone = "concise",
+    goal: Optional[Goal] = None,
+    note: str = "",
+    client=None,
+) -> EmailResult:
+    """Write one CV-grounded email, check it, rewrite once, else fall back."""
+    tone = tone if tone in TONES else "concise"
+    goal = goal if goal in GOALS else default_goal(parsed)
+    return write_checked(
+        parsed,
+        tone=tone,
+        goal=goal,
+        prompt=_build_draft_prompt(parsed, tone, goal, note),
+        system=DRAFT_SYSTEM,
+        finish=lambda draft: (
+            clean_subject(draft.subject),
+            compose_email(parsed, tone, clean_model_body(draft.body)),
+        ),
+        fallback=lambda: build_fallback_email(parsed, tone, goal),
+        lint=lambda subject, body, skills=(): lint_email(subject, body, parsed, skills),
+        client=client,
+    )

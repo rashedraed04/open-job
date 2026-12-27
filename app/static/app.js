@@ -5,6 +5,10 @@
  * Gmail and send (/api/campaigns/start) with an undo window and a live
  * delivery log over SSE (/api/campaigns/{id}/stream).
  *
+ * The start screen offers a second path: paste one job post (/api/job/read), get
+ * an email written for it, and copy it. That path has no step 3. Elements marked
+ * .many-only and .job-only follow <body data-path>.
+ *
  * Every piece of user or server text is inserted with textContent, never
  * innerHTML: company names and CV text are untrusted.
  */
@@ -13,14 +17,28 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const DRAFT_KEY = "openjobjo.draft.v2";
+  const DRAFT_KEYS = { many: "openjobjo.draft.v2", job: "openjobjo.draft.job.v2" };
+  const PATH_NAMES = { many: "Email many companies", job: "Write for one specific job" };
   const WORD_RE = /[A-Za-z0-9][A-Za-z0-9'+#.\-/]*/g;
   const PLACEHOLDER = "{company}";
   const MAX_CV_BYTES = 5 * 1024 * 1024;
   const TONE_NAMES = { concise: "concise", warm: "warm", formal: "formal" };
 
+  // What belongs to one email. Each path keeps its own.
+  const blankEmail = () => ({
+    tone: "concise", subject: "", body: "", facts: [], source: "", lint: null, previous: null, note: "",
+  });
+  const emails = { many: blankEmail(), job: blankEmail() };
+
   const state = {
-    step: 1,
+    step: 0,
+    path: "",
+    readingCv: false,
+    readingJob: false,
+    cvChanged: false,   // CV details edited since the job email was written
+    job: null,          // what the server read from the post
+    jobText: "",        // the text that `job` was read from
+    match: null,
     config: { company_count: 0, undo_seconds: 10, send_delay: { min: 8, max: 15 }, word_limit: 170, oauth: {} },
     companies: [],
     custom: [],
@@ -204,10 +222,13 @@
 
   // ── Steps ─────────────────────────────────────────────────────────────────
 
+  const forJob = () => state.path === "job";
+
   function canReach(step) {
-    if (step === 1) return true;
-    if (step === 2) return Boolean(state.parsed);
-    if (step === 3) return Boolean(state.body) && !hasBlocking() && !state.writing;
+    if (step === 0) return true;
+    if (step === 1) return Boolean(state.path);
+    if (step === 2) return Boolean(state.parsed) && (!forJob() || Boolean(state.job));
+    if (step === 3) return !forJob() && Boolean(state.body) && !hasBlocking() && !state.writing;
     return false;
   }
 
@@ -222,7 +243,9 @@
     for (const section of $$(".step-view")) {
       section.hidden = Number(section.dataset.step) !== step;
     }
+    $("#progress").hidden = step === 0;
     renderStepper();
+    if (step === 1) { for (const ta of $$("#detailsForm textarea")) fitTextarea(ta); }
     if (step === 2) { autoresize(); renderPreview(); }
     if (step === 3) { prefillSend(); renderCompanies(); renderSendSummary(); }
     window.scrollTo(0, 0);
@@ -242,6 +265,42 @@
       li.classList.toggle("is-past", n < state.step);
       btn.disabled = current || !canReach(n) || Boolean(state.run && state.run.active);
     });
+    $("#pathName").textContent = PATH_NAMES[state.path] || "";
+    $("#changePath").disabled = state.writing || state.readingJob || state.readingCv || Boolean(state.run && state.run.active);
+  }
+
+  // Switching keeps the CV, and puts each path's own email back.
+  function choosePath(path, { go = true } = {}) {
+    if (state.path !== path) {
+      if (state.path) {
+        if (state.body) saveDraft();
+        const email = emails[state.path];
+        for (const key of Object.keys(email)) email[key] = state[key];
+        email.note = $("#noteInput").value;
+      }
+      if (lintAbort) lintAbort.abort();
+      window.clearTimeout(lintTimer);
+      state.path = path;
+      document.body.dataset.path = path;
+      showEmail(emails[path]);
+      hideAlert($("#s1Error"));
+      hideAlert($("#s2Error"));
+      if (path === "job") setView("edit");
+      offerDraft();
+      renderCvNext();
+    }
+    if (go) goStep(1);
+  }
+
+  function showEmail(email) {
+    Object.assign(state, email);
+    setToneRadio(state.tone);
+    $("#noteInput").value = email.note || "";
+    $("#subjectInput").value = state.subject;
+    $("#bodyInput").value = state.body;
+    $("#restoreBox").hidden = true;
+    syncMarksFromLint();
+    renderEmail();
   }
 
   // ── Step 1 · CV ───────────────────────────────────────────────────────────
@@ -258,7 +317,7 @@
 
   async function acceptFile(file) {
     hideAlert($("#s1Error"));
-    if (!file) return;
+    if (!file || state.readingJob || state.writing) return;
     const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     if (!isPdf) {
       showAlert($("#s1Error"), "That isn't a PDF. Export your CV as a PDF and try again.");
@@ -275,7 +334,9 @@
     $("#fileName").textContent = file.name;
     setFileState("busy", `${formatBytes(file.size)} · Reading your CV…`);
     $("#parsedBox").hidden = true;
-    $("#toStep2").disabled = true;
+    state.readingCv = true;
+    renderCvNext();
+    renderStepper();
     $("#replaceBtn").disabled = true;
 
     const form = new FormData();
@@ -285,32 +346,47 @@
       const data = await api("/api/cv/parse", { method: "POST", body: form });
       // Re-attaching the same person's CV (e.g. after resuming a saved draft)
       // keeps the email; a different CV starts a new one.
-      const samePerson = Boolean(state.body && state.parsed && data.parsed &&
+      const written = state.body || emails.many.body || emails.job.body;
+      const samePerson = Boolean(written && state.parsed && data.parsed &&
         state.parsed.full_name && state.parsed.full_name === data.parsed.full_name);
       if (!samePerson) {
         state.parsed = data.parsed;
         state.goal = data.goal || "internship";
-        state.previous = null;
-        state.body = "";
-        state.subject = "";
-        state.lint = null;
+        for (const path of Object.keys(emails)) emails[path] = { ...blankEmail(), tone: emails[path].tone };
+        // The closest skills were picked from the old CV, so the job is read again.
+        state.job = null;
+        state.match = null;
+        showEmail({ ...blankEmail(), tone: state.tone, note: $("#noteInput").value });
+      } else if (forJob() || !state.body) {
+        // For a job, a new file usually means an improved CV: use what it says.
+        state.parsed = data.parsed;
+        state.cvChanged = true;
       }
       fillDetails();
       $("#parsedBox").hidden = false;
       setFileState("ok", `${formatBytes(file.size)} · Read`);
-      $("#toStep2").disabled = false;
       $("#resumeBox").hidden = true;
-      announce("CV read. Check the details, then write your email.");
+      announce(forJob() ? "CV read. Now paste the job post." : "CV read. Check the details, then write your email.");
     } catch (err) {
       state.cvFile = null;
       setFileState("bad", "Couldn't read this file");
       showAlert($("#s1Error"), err.message);
     } finally {
       $("#replaceBtn").disabled = false;
+      state.readingCv = false;
+      renderCvNext();
+      renderStepper();
     }
   }
 
+  function renderCvNext() {
+    const ready = state.parsed && !state.readingCv && !state.readingJob;
+    $("#toStep2").disabled = !ready || (forJob() && !$("#jobText").value.trim());
+  }
+
   async function useSample() {
+    if (state.writing || state.readingJob || state.readingCv) return;
+    if (!state.path) choosePath("many", { go: false });
     goStep(1, { focus: false });
     hideAlert($("#s1Error"));
     try {
@@ -358,6 +434,7 @@
     } else {
       p[field] = raw.trim();
     }
+    state.cvChanged = true;
     renderParsedSummary();
     saveDraft();
   }
@@ -370,9 +447,139 @@
     if (level) bits.push(level);
     bits.push(plural((p.skills || []).length, "skill"));
     bits.push(plural((p.projects || []).length, "project"));
+    if ((p.experience || []).length) bits.push(plural(p.experience.length, "work entry", "work entries"));
     if (!p.email) bits.push("no email found");
     $("#sumFacts").textContent = bits.join(" · ");
     if (!p.full_name || !(p.skills || []).length) $("#detailsBox").open = true;
+  }
+
+  // ── The pasted job ────────────────────────────────────────────────────────
+
+  /** Reads the post unless it was already read. False means stay on step 1. */
+  async function ensureJob() {
+    const text = $("#jobText").value.trim();
+    hideAlert($("#jobError"));
+    if (state.job && text === state.jobText) return true;
+    if (!requireConsent("Tick the box above and we'll read the job.", continueFromCv)) return false;
+    state.readingJob = true;
+    setBusy($("#toStep2"), true, "Reading the job…");
+    $("#jobText").readOnly = true;
+    renderStepper();
+    try {
+      const data = await postJSON("/api/job/read", { parsed: state.parsed, job_text: text, consent: hasConsent() });
+      showEmail({ ...blankEmail(), tone: state.tone, note: $("#noteInput").value });
+      state.job = data.job;
+      state.match = data.match;
+      state.jobText = text;
+      state.cvChanged = false;
+      renderJob();
+      return true;
+    } catch (err) {
+      showAlert($("#jobError"), err.message);
+      return false;
+    } finally {
+      state.readingJob = false;
+      setBusy($("#toStep2"), false);
+      $("#jobText").readOnly = false;
+      renderCvNext();
+      renderStepper();
+    }
+  }
+
+  async function continueFromCv() {
+    if (forJob() && !(await ensureJob())) return;
+    $("#goalSel").value = state.goal;
+    setToneRadio(state.tone);
+    goStep(2);
+    if (!state.body) writeEmail();
+    else if (forJob() && state.cvChanged) writeEmail({ keepPrevious: true, reason: "Rewritten with your updated CV details." });
+    else { renderEmail(); scheduleLint(0); }
+  }
+
+  function startNewJob() {
+    if (state.writing) return;
+    state.job = null;
+    state.match = null;
+    state.jobText = "";
+    $("#jobText").value = "";
+    showEmail({ ...blankEmail(), tone: state.tone });
+    try { localStorage.removeItem(DRAFT_KEYS.job); } catch { /* ignore */ }
+    renderJob();
+    renderCvNext();
+    goStep(1, { focus: false });
+    $("#jobText").focus();
+  }
+
+  function renderJob() {
+    const job = state.job || {};
+    $("#jobCompany").value = job.company || "";
+    $("#jobTitle").value = job.title || "";
+    $("#jobNamesHint").hidden = true;
+    renderMatch();
+  }
+
+  const MATCH_STATUS = {
+    in_cv: { cls: "is-pass", icon: "pass", text: (e) => (e ? `In your CV: ${e}` : "In your CV") },
+    close: { cls: "is-warn", icon: "warn", text: (e) => `Not in your CV. Closest: ${e}` },
+    missing: { cls: "is-missing", icon: "skip", text: () => "Not in your CV" },
+  };
+
+  function renderMatch() {
+    const match = state.match;
+    const items = (match && match.items) || [];
+    $("#matchPanel").hidden = !items.length;
+    if (!items.length) return;
+    const { in_cv: found, close, missing } = match.counts;
+    const scored = match.score != null;
+    $("#matchScore").hidden = !scored;
+    $("#matchScore").textContent = scored ? `${match.score}% match` : "";
+    $("#matchCounts").textContent = [
+      `${found} in your CV`, close ? `${close} close` : "", missing ? `${missing} missing` : "",
+    ].filter(Boolean).join(" · ");
+    $("#matchNote").hidden = !scored || match.score >= 40;
+    $("#matchTip").hidden = !(close + missing);
+    $("#matchList").replaceChildren(...items.map((item) => {
+      const status = MATCH_STATUS[item.status];
+      return el("li", {}, el("div", { class: `check ${status.cls}` }, icon(status.icon),
+        el("span", {},
+          el("span", { class: "lbl", text: item.name }),
+          item.must_have ? null : el("span", { class: "opt", text: " (a plus)" }),
+          el("span", { class: "sub", text: status.text(item.evidence), title: item.evidence || null }))));
+    }));
+  }
+
+  function onJobNameInput() {
+    if (!state.job) return;
+    state.job.company = $("#jobCompany").value.trim();
+    state.job.title = $("#jobTitle").value.trim();
+    $("#jobNamesHint").hidden = false;
+    scheduleLint();
+    saveDraftSoon();
+  }
+
+  async function copyFrom(input, button, what) {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(input.value);
+      copied = true;
+    } catch {
+      input.focus();
+      input.select();
+      try { copied = document.execCommand("copy"); } catch { copied = false; }
+    }
+    if (!copied) {
+      $("#copyNote").textContent = `Your browser blocked copying. The ${what} is selected: press Ctrl+C to copy it.`;
+      return;
+    }
+    const label = button.dataset.copy || (button.dataset.copy = button.innerHTML);
+    button.style.minWidth = `${button.offsetWidth}px`;
+    button.replaceChildren(icon("check"), "Copied");
+    announce(`The ${what} is copied.`);
+    window.clearTimeout(button.copyTimer);
+    button.copyTimer = window.setTimeout(() => {
+      button.innerHTML = label; // our own markup, saved above
+      button.style.minWidth = "";
+    }, 1800);
   }
 
   // ── Step 2 · Email ────────────────────────────────────────────────────────
@@ -392,8 +599,14 @@
         tone: state.tone,
         goal: state.goal,
         note: $("#noteInput").value.trim(),
+        job: forJob() ? state.job : null,
         consent: hasConsent(),
       });
+      if (forJob()) {
+        state.match = data.match || state.match;
+        state.cvChanged = false;
+        renderJob();
+      }
       state.subject = data.subject || "";
       state.body = data.body || "";
       state.facts = data.facts || [];
@@ -433,7 +646,7 @@
     btn.disabled = writing;
     btn.replaceChildren(writing ? el("span", { class: "spinner", "aria-hidden": "true" }) : icon("refresh"), writing ? "Writing…" : "Rewrite");
     if (writing && !state.body) {
-      $("#caretHint").replaceChildren(el("span", { text: "Writing one email from your CV…" }));
+      $("#caretHint").replaceChildren(el("span", { text: forJob() ? "Writing your email for this job…" : "Writing one email from your CV…" }));
     }
     renderNextState();
     renderStepper();
@@ -544,6 +757,10 @@
     }
     hint.className = "caret-hint";
     if (state.writing && !state.body) return;
+    if (forJob()) {
+      hint.replaceChildren(el("span", { text: "Click a highlighted phrase to see why." }));
+      return;
+    }
     hint.replaceChildren(
       el("span", {}, "Click a highlighted phrase to see why. ",
         el("code", { class: "token", text: PLACEHOLDER }), " becomes each company's name."),
@@ -666,6 +883,11 @@
     const hint = $("#nextHint");
     const blocking = state.lint ? state.lint.issues.filter((i) => i.severity === "block") : [];
     btn.disabled = !state.body || state.writing || blocking.length > 0;
+    $("#copyBody").disabled = $("#copySubject").disabled = btn.disabled;
+    $("#newJobBtn").disabled = state.writing;
+    $("#copyNote").textContent = !blocking.length ? "Attach your CV before you send it."
+      : blocking.length === 1 && blocking[0].excerpt ? `Remove \u201c${blocking[0].excerpt}\u201d before you copy it.`
+      : `Fix ${plural(blocking.length, "problem")} marked MUST FIX before you copy it.`;
     if (!blocking.length) hint.textContent = "";
     else if (blocking.length === 1 && blocking[0].excerpt) hint.textContent = `Remove \u201c${blocking[0].excerpt}\u201d to continue`;
     else hint.textContent = `Fix ${plural(blocking.length, "blocking problem")} to continue`;
@@ -678,6 +900,7 @@
     renderMeter();
     renderChecks();
     renderFacts();
+    renderMatch();
     renderNextState();
     renderPreview();
     renderStepper();
@@ -694,11 +917,10 @@
   async function runLint() {
     if (lintAbort) lintAbort.abort();
     lintAbort = new AbortController();
-    const subject = state.subject;
-    const body = state.body;
+    const { subject, body, path } = state;
     try {
-      const data = await postJSON("/api/email/lint", { subject, body, parsed: state.parsed }, { signal: lintAbort.signal });
-      if (subject !== state.subject || body !== state.body) return; // stale
+      const data = await postJSON("/api/email/lint", { subject, body, parsed: state.parsed, job: forJob() ? state.job : null }, { signal: lintAbort.signal });
+      if (path !== state.path || subject !== state.subject || body !== state.body) return; // stale
       state.lint = data;
       syncMarksFromLint();
       hideAlert($("#s2Error"));
@@ -779,9 +1001,10 @@
   }
 
   function saveDraft() {
-    if (!state.parsed) return;
+    if (!state.parsed || !state.path || (forJob() && !state.body)) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      localStorage.setItem(DRAFT_KEYS[state.path], JSON.stringify({
+        ...(forJob() ? { job: state.job, jobText: state.jobText, match: state.match } : {}),
         v: 2, savedAt: Date.now(),
         parsed: state.parsed, goal: state.goal, tone: state.tone,
         subject: state.subject, body: state.body, facts: state.facts, source: state.source,
@@ -791,8 +1014,8 @@
 
   function loadDraft() {
     try {
-      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-      if (draft && draft.v === 2 && draft.parsed && draft.body) return draft;
+      const draft = JSON.parse(localStorage.getItem(DRAFT_KEYS[state.path]) || "null");
+      if (draft && draft.v === 2 && draft.parsed && draft.body && (!forJob() || draft.job)) return draft;
     } catch { /* ignore */ }
     return null;
   }
@@ -806,12 +1029,21 @@
     return `${plural(Math.round(hours / 24), "day")} ago`;
   }
 
+  // The saved draft on offer for the current path, if there is one.
+  let offered = null;
+
   function offerDraft() {
-    const draft = loadDraft();
+    const draft = state.body ? null : loadDraft();
+    offered = draft;
+    $("#resumeBox").hidden = !draft;
     if (!draft) return null;
+    if (forJob()) {
+      const what = [draft.job.title, draft.job.company].filter(Boolean).join(" at ") || "a job";
+      $("#resumeText").textContent = `You have a saved email for ${what} from ${relativeTime(draft.savedAt)}.`;
+      return draft;
+    }
     const who = draft.parsed.full_name ? ` for ${draft.parsed.full_name}` : "";
     $("#resumeText").textContent = `You have a saved email${who} from ${relativeTime(draft.savedAt)}. Your CV file isn't saved, so you'll attach it again before sending.`;
-    $("#resumeBox").hidden = false;
     return draft;
   }
 
@@ -821,10 +1053,15 @@
       subject: draft.subject || "", body: draft.body || "", facts: draft.facts || [], source: draft.source || "",
       lint: null, previous: null,
     });
+    if (forJob()) {
+      Object.assign(state, { job: draft.job, jobText: draft.jobText || "", match: draft.match || null, cvChanged: false });
+      $("#jobText").value = state.jobText;
+      renderJob();
+    }
     fillDetails();
     $("#parsedBox").hidden = false;
-    $("#toStep2").disabled = false;
     $("#resumeBox").hidden = true;
+    renderCvNext();
     setToneRadio(state.tone);
     $("#goalSel").value = state.goal;
     $("#subjectInput").value = state.subject;
@@ -1558,6 +1795,12 @@
       btn.addEventListener("click", () => goStep(Number(btn.dataset.goto)));
     }
 
+    // Start screen
+    for (const btn of $$("[data-path]", $("#step0"))) {
+      btn.addEventListener("click", () => choosePath(btn.dataset.path));
+    }
+    $("#changePath").addEventListener("click", () => goStep(0));
+
     // Step 1
     const drop = $("#drop");
     $("#cvInput").addEventListener("change", (e) => { acceptFile(e.target.files[0]); e.target.value = ""; });
@@ -1576,13 +1819,8 @@
       });
     }
     $("#detailsBox").addEventListener("toggle", () => { for (const ta of $$("#detailsForm textarea")) fitTextarea(ta); });
-    $("#toStep2").addEventListener("click", () => {
-      $("#goalSel").value = state.goal;
-      setToneRadio(state.tone);
-      goStep(2);
-      if (!state.body) writeEmail();
-      else { renderEmail(); scheduleLint(0); }
-    });
+    $("#toStep2").addEventListener("click", continueFromCv);
+    $("#jobText").addEventListener("input", () => { hideAlert($("#jobError")); renderCvNext(); });
 
     // Step 2
     for (const input of $$("#toneSeg input")) {
@@ -1608,6 +1846,15 @@
     for (const input of $$('input[name="view"]')) input.addEventListener("change", () => setView(input.value));
     $("#pvCompany").addEventListener("change", renderPreview);
     $("#toStep3").addEventListener("click", () => goStep(3));
+    for (const id of ["#jobCompany", "#jobTitle"]) $(id).addEventListener("input", onJobNameInput);
+    $("#copyBody").addEventListener("click", () => copyFrom($("#bodyInput"), $("#copyBody"), "email"));
+    $("#copySubject").addEventListener("click", () => copyFrom($("#subjectInput"), $("#copySubject"), "subject"));
+    $("#newJobBtn").addEventListener("click", startNewJob);
+    $("#addSkill").addEventListener("click", () => {
+      goStep(1, { focus: false });
+      $("#detailsBox").open = true;
+      $("#pfSkills").focus();
+    });
     window.addEventListener("resize", () => { if (state.step === 2) autoresize(); });
 
     // Step 3
@@ -1680,16 +1927,20 @@
     renderMode();
     renderCompanies();
 
-    const draft = offerDraft();
     $("#resumeBtn").addEventListener("click", () => {
+      const draft = offered;
       if (draft && requireConsent("Tick the box above to continue your draft.", () => resumeDraft(draft))) resumeDraft(draft);
     });
     $("#discardBtn").addEventListener("click", () => {
-      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      try { localStorage.removeItem(DRAFT_KEYS[state.path]); } catch { /* ignore */ }
+      offered = null;
       $("#resumeBox").hidden = true;
     });
 
     if (oauthReturn) {
+      // Only the many-companies path signs in, so go straight back to it.
+      if (!state.path) choosePath("many");
+      const draft = offered;
       if (draft && requireConsent("Tick the box above to continue your draft.", () => resumeDraft(draft, 3))) resumeDraft(draft, 3);
       if (params.get("oauth_error")) {
         showAlert($("#s3Error"), params.get("oauth_error"));

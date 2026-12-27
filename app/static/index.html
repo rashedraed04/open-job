@@ -40,6 +40,7 @@
   <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20.5 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15a2 2 0 0 1-1-1.7V6a2 2 0 0 1 2-2h7.3A2 2 0 0 1 15 5"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
@@ -59,7 +60,7 @@
         <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
         <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
       </button>
-      <button class="gmail-pill" id="gmailPill" type="button" aria-describedby="gmailPillText">
+      <button class="gmail-pill many-only" id="gmailPill" type="button" aria-describedby="gmailPillText">
         <i class="dot" aria-hidden="true"></i><span id="gmailPillText">Gmail not connected</span>
       </button>
     </div>
@@ -67,16 +68,39 @@
 </header>
 
 <main class="page" id="main">
-  <nav aria-label="Progress">
+  <nav aria-label="Progress" id="progress" hidden>
+    <p class="path-bar"><span id="pathName"></span><button class="link" id="changePath" type="button">Change</button></p>
     <ol class="stepper" id="stepper">
-      <li><button class="step-btn" type="button" data-goto="1" aria-current="step"><span class="step-num"><span class="n">1</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Upload CV</span></button></li>
-      <li><button class="step-btn" type="button" data-goto="2" disabled><span class="step-num"><span class="n">2</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Review email</span></button></li>
-      <li><button class="step-btn" type="button" data-goto="3" disabled><span class="step-num"><span class="n">3</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Send</span></button></li>
+      <li><button class="step-btn" type="button" data-goto="1" aria-current="step"><span class="step-num"><span class="n">1</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label"><span class="many-only">Upload CV</span><span class="job-only">CV and job</span></span></button></li>
+      <li><button class="step-btn" type="button" data-goto="2" disabled><span class="step-num"><span class="n">2</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label"><span class="many-only">Review email</span><span class="job-only">Review and copy</span></span></button></li>
+      <li class="many-only"><button class="step-btn" type="button" data-goto="3" disabled><span class="step-num"><span class="n">3</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Send</span></button></li>
     </ol>
   </nav>
 
+  <!-- ── Start · Choose a path ───────────────────────────────────────── -->
+  <section class="step-view" data-step="0" id="step0" aria-labelledby="s0Title">
+    <div class="panel">
+      <div class="panel-head">
+        <h1 class="title" id="s0Title" tabindex="-1">How do you want to apply?</h1>
+        <p class="lede">Either way, the email only says what your CV can back up, and you can change every word.</p>
+      </div>
+      <div class="panel-body paths">
+        <button class="path" type="button" data-path="many">
+          <svg class="icon icon-20" aria-hidden="true"><use href="#i-mail"/></svg>
+          <span class="t">Email many companies</span>
+          <span class="d">One email from your CV, sent from your own Gmail to the companies you pick.</span>
+        </button>
+        <button class="path" type="button" data-path="job">
+          <svg class="icon icon-20" aria-hidden="true"><use href="#i-file"/></svg>
+          <span class="t">Write for one specific job</span>
+          <span class="d">Paste a job post and get an email written for it. You copy it and send it yourself.</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <!-- ── Step 1 · Upload ─────────────────────────────────────────────── -->
-  <section class="step-view" data-step="1" id="step1" aria-labelledby="s1Title">
+  <section class="step-view" data-step="1" id="step1" hidden aria-labelledby="s1Title">
     <div class="alert is-info resume" id="resumeBox" hidden>
       <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
       <div>
@@ -90,8 +114,9 @@
 
     <div class="panel">
       <div class="panel-head">
-        <h1 class="title" id="s1Title" tabindex="-1">Upload your CV</h1>
-        <p class="lede">OpenJobJo writes one application email from what your CV says. You can change every word before anything is sent.</p>
+        <h1 class="title" id="s1Title" tabindex="-1"><span class="many-only">Upload your CV</span><span class="job-only">Add your CV and the job</span></h1>
+        <p class="lede many-only">OpenJobJo writes one application email from what your CV says. You can change every word before anything is sent.</p>
+        <p class="lede job-only">OpenJobJo compares the job with your CV and writes one email for it. Where you don't have a skill, it leads with the closest one you do have.</p>
       </div>
 
       <div class="panel-body">
@@ -118,8 +143,8 @@
         <label class="check-row consent">
           <input type="checkbox" id="cvConsent">
           <span class="consent-text">
-            <span>I agree that OpenJobJo reads my CV to write my email, and that Google Gemini, Render and Supabase process my data outside Jordan, where protection may be weaker. I can withdraw anytime. I accept the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy policy</a>.</span>
-            <span lang="ar" dir="rtl">أوافق على أن يقرأ OpenJobJo سيرتي الذاتية لكتابة رسالتي، وأن تعالج Google Gemini وRender وSupabase بياناتي خارج الأردن، حيث قد تكون الحماية أقل. يمكنني سحب موافقتي في أي وقت. أقبل <a href="/terms?lang=ar" target="_blank">الشروط</a> وقرأت <a href="/privacy?lang=ar" target="_blank">سياسة الخصوصية</a>.</span>
+            <span>I agree that OpenJobJo reads my CV to write my email, compares it with a job post if I paste one, and that Google Gemini, Render and Supabase process my data outside Jordan, where protection may be weaker. I can withdraw anytime. I accept the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy policy</a>.</span>
+            <span lang="ar" dir="rtl">أوافق على أن يقرأ OpenJobJo سيرتي الذاتية لكتابة رسالتي، وأن يقارن سيرتي بإعلان الوظيفة إن ألصقته، وأن تعالج Google Gemini وRender وSupabase بياناتي خارج الأردن، حيث قد تكون الحماية أقل. يمكنني سحب موافقتي في أي وقت. أقبل <a href="/terms?lang=ar" target="_blank">الشروط</a> وقرأت <a href="/privacy?lang=ar" target="_blank">سياسة الخصوصية</a>.</span>
           </span>
         </label>
 
@@ -146,7 +171,8 @@
                 <div class="field"><label for="pfRole">Role you want</label><input class="input" id="pfRole" data-field="target_roles" data-kind="first" maxlength="80" placeholder="For example: Backend Developer"></div>
                 <div class="field"><label for="pfSkills">Skills</label><input class="input" id="pfSkills" data-field="skills" data-kind="comma" maxlength="600"><span class="hint">Separate with commas. Only these count as yours.</span></div>
               </div>
-              <div class="field"><label for="pfProjects">Projects</label><textarea class="textarea" id="pfProjects" data-field="projects" data-kind="lines" rows="3"></textarea><span class="hint">One per line. The longest one usually opens the email.</span></div>
+              <div class="field"><label for="pfProjects">Projects</label><textarea class="textarea" id="pfProjects" data-field="projects" data-kind="lines" rows="3"></textarea><span class="hint">One per line.<span class="many-only"> The longest one usually opens the email.</span></span></div>
+              <div class="field"><label for="pfExperience">Work experience</label><textarea class="textarea" id="pfExperience" data-field="experience" data-kind="lines" rows="2"></textarea><span class="hint">One per line: title, employer, dates and what you did.<span class="many-only"> Used when you write for a specific job.</span></span></div>
               <div class="grid-2">
                 <div class="field"><label for="pfEducation">Education</label><textarea class="textarea" id="pfEducation" data-field="education" data-kind="lines" rows="3"></textarea></div>
                 <div class="field"><label for="pfLinks">Links</label><textarea class="textarea" id="pfLinks" data-field="links" data-kind="lines" rows="3" placeholder="github.com/you"></textarea></div>
@@ -154,6 +180,13 @@
             </div>
           </details>
         </div>
+
+        <div class="field job-field job-only">
+          <label for="jobText">Job post</label>
+          <textarea class="textarea job-text" id="jobText" rows="9" placeholder="Paste the whole post: job title, what you would do and what they ask for." aria-describedby="jobHint"></textarea>
+          <span class="hint" id="jobHint">Paste the text, not the link. Arabic posts work too; the email is in English.</span>
+        </div>
+        <div class="alert job-only" id="jobError" role="alert" hidden style="margin-top:12px"></div>
       </div>
 
       <div class="panel-foot">
@@ -163,7 +196,7 @@
         </button>
       </div>
     </div>
-    <p class="below-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>We don't store your CV file. It is read to write the email and attached only to the emails you send.</p>
+    <p class="below-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="many-only">We don't store your CV file. It is read to write the email and attached only to the emails you send.</span><span class="job-only">We don't store your CV file or the job post. They are read to write the email, and nothing is sent for you.</span></p>
   </section>
 
   <!-- ── Step 2 · Review ─────────────────────────────────────────────── -->
@@ -171,8 +204,17 @@
     <div class="review">
       <div class="review-main panel">
         <div class="panel-head">
-          <h1 class="title" id="s2Title" tabindex="-1">Review your email</h1>
-          <p class="lede">Every company gets this email with its own name where <code class="token">{company}</code> is. The checks flag anything generic, and anything your CV doesn't back up.</p>
+          <h1 class="title" id="s2Title" tabindex="-1"><span class="many-only">Review your email</span><span class="job-only">Review and copy your email</span></h1>
+          <p class="lede job-only">Written for this job from what your CV says. The checks flag anything generic, and anything your CV doesn't back up.</p>
+          <p class="lede many-only">Every company gets this email with its own name where <code class="token">{company}</code> is. The checks flag anything generic, and anything your CV doesn't back up.</p>
+        </div>
+
+        <div class="job-names job-only">
+          <div class="grid-2">
+            <div class="field"><label for="jobCompany">Company</label><input class="input" id="jobCompany" maxlength="80" autocomplete="off" placeholder="Not named in the post"></div>
+            <div class="field"><label for="jobTitle">Job title</label><input class="input" id="jobTitle" maxlength="100" autocomplete="off" placeholder="Not named in the post"></div>
+          </div>
+          <p class="hint" id="jobNamesHint" hidden>Press Rewrite to use this in the email.</p>
         </div>
 
         <div class="toolbar" style="margin-top:20px;border-top:1px solid var(--line)">
@@ -184,7 +226,7 @@
               <label><input type="radio" name="tone" value="formal"><span>Formal</span></label>
             </div>
           </div>
-          <div class="grp">
+          <div class="grp many-only">
             <label class="label" for="goalSel">Applying for</label>
             <select class="select" id="goalSel">
               <option value="internship">An internship</option>
@@ -216,7 +258,7 @@
             <input class="input" id="subjectInput" maxlength="150" autocomplete="off" spellcheck="true">
           </div>
 
-          <div class="view-switch">
+          <div class="view-switch many-only">
             <div class="seg" role="radiogroup" aria-label="Edit or preview">
               <label><input type="radio" name="view" value="edit" checked><span>Edit</span></label>
               <label><input type="radio" name="view" value="preview"><span>Preview as a company</span></label>
@@ -253,19 +295,34 @@
             <label for="noteInput">One detail to include when you rewrite <span class="hint">(optional)</span></label>
             <input class="input" id="noteInput" maxlength="300" placeholder="e.g. I can start in July 2027">
           </div>
+
+          <p class="hint copy-note job-only" id="copyNote" role="status"></p>
         </div>
 
         <div class="panel-foot">
           <button class="btn btn-ghost" type="button" data-goto="1"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Back</button>
+          <button class="btn btn-ghost job-only" id="newJobBtn" type="button">Write for another job</button>
           <span class="spacer"></span>
-          <span class="hint" id="nextHint"></span>
-          <button class="btn btn-primary btn-lg" id="toStep3" type="button">
+          <span class="hint many-only" id="nextHint"></span>
+          <button class="btn btn-primary btn-lg many-only" id="toStep3" type="button">
             Choose companies <svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>
           </button>
+          <button class="btn btn-secondary btn-lg job-only" id="copySubject" type="button">Copy subject</button>
+          <button class="btn btn-primary btn-lg job-only" id="copyBody" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copy email</button>
         </div>
       </div>
 
       <aside class="review-side" aria-label="Email checks">
+        <div class="panel side-panel job-only" id="matchPanel" hidden>
+          <div class="side-head">
+            <h2 class="section">What this job asks for</h2>
+            <span class="verdict num" id="matchScore"></span>
+          </div>
+          <p class="score-line num" id="matchCounts"></p>
+          <p class="hint match-note" id="matchNote" hidden>This job asks for a lot that isn't in your CV. The email uses the closest things you have.</p>
+          <ul class="checks" id="matchList"></ul>
+          <p class="hint match-tip" id="matchTip" hidden>Know one of these? <button class="link" id="addSkill" type="button">Add it to your skills</button> and rewrite.</p>
+        </div>
         <div class="panel side-panel">
           <div class="side-head">
             <h2 class="section">Checks</h2>
