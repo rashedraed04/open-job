@@ -263,7 +263,7 @@ app/
   static/             index.html, privacy.html, terms.html, app.css, app.js,
                       lightfall.js (animated background), self-hosted Inter
 alembic/              Schema migrations
-tests/                174 tests: checker, pipeline, worker, API, OAuth
+tests/                326 tests: checker, pipeline, worker, API, OAuth
 ```
 
 ---
