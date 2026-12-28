@@ -26,7 +26,7 @@ The AI never sees company data.
 * **Frontend:** `app/static/index.html` + `app.css` + `app.js`, vanilla JS, no
   build step, self-hosted Inter. Served at `/` with a content-hash `?v=` on the
   asset URLs.
-* **Quality:** pytest (174 tests), ruff, GitHub Actions CI, Docker.
+* **Quality:** pytest (326 tests), ruff, GitHub Actions CI, Docker.
 
 ---
 
@@ -303,7 +303,7 @@ Do not break these when changing the code:
 
 ## 9. Status and next steps
 
-* `python -m pytest -q`: 174 passed. `python -m ruff check .`: clean.
+* `python -m pytest -q`: 326 passed. `python -m ruff check .`: clean.
 * Verified against live Gemini: CV parsing and email writing return clean,
   checker-passing output. (The `level` field is a plain string in the schema
   because Gemini rejects an empty string inside an enum.)
